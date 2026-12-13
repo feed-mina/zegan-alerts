@@ -128,17 +128,30 @@ h2{font-size:20px;line-height:1.3;font-weight:700;margin-top:2px}
 .sheet>div{flex:1;min-height:0;background:var(--bg);border-radius:var(--radius-md);overflow:hidden;display:flex;flex-direction:column}
 .sheet header{display:flex;justify-content:space-between;align-items:center;padding:8px 8px 8px 16px;border-bottom:1px solid var(--line)}
 #postcode{flex:1;min-height:0}
-@media (prefers-reduced-motion: reduce){.track .veh{transition:none}}
+/* 잠금: 암호가 맞을 때까지 다른 화면과 아래 메뉴를 숨긴다 */
+body.locked main>section:not(#passPanel),body.locked .tabs{display:none!important}
+.passrow{display:flex;gap:var(--space-sm)}.passrow .in{flex:1;min-width:0}
+.passrow .chipbtn{flex:none}
+.in.bad{border-color:var(--bad);background:#fff1f2}
+.btn[disabled]{opacity:.6;cursor:wait}
+.ok-note{display:inline-block;font-size:13px;font-weight:700;color:var(--calm);background:var(--calm-soft);padding:4px 12px;border-radius:var(--radius-pill);margin:0 0 var(--space-md)}
+@keyframes shake{0%,100%{transform:none}25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+.shake{animation:shake .25s 2}
+@media (prefers-reduced-motion: reduce){.track .veh{transition:none}.shake{animation:none}}
 </style>
 
 <div class="app">
   <header class="top"><b>도착 키링</b><span class="live" id="stamp"></span><span class="badge" id="mode">확인 중</span></header>
   <main>
-    <section class="view" id="passPanel" hidden aria-labelledby="h-pass" style="margin-bottom:16px">
-      <div><p class="eyebrow">LOCK · 암호</p><h2 id="h-pass">암호를 넣어 주세요</h2><p class="desc">이 주소를 올린 사람이 정한 암호예요. 이 폰에만 저장돼요.</p></div>
-      <input class="in" id="pass" type="password" autocomplete="off" aria-label="암호">
-      <button type="button" class="btn" id="passBtn">확인하고 들어가기 →</button>
+    <section class="view" id="passPanel" hidden aria-labelledby="h-pass">
+      <div><p class="eyebrow" id="passEyebrow">LOCK · 암호</p><h2 id="h-pass">암호를 넣어 주세요</h2><p class="desc">이 주소를 올린 사람이 정한 암호예요. 맞으면 이 폰에만 저장돼요.</p></div>
+      <form id="passForm" class="view" novalidate>
+        <div class="passrow"><input class="in" id="pass" type="password" autocomplete="current-password" aria-label="암호" aria-describedby="passMsg" required><button type="button" class="chipbtn" id="passShow" aria-pressed="false">보기</button></div>
+        <p class="msg" id="passMsg" role="alert"></p>
+        <button type="submit" class="btn" id="passBtn">확인하고 들어가기 →</button>
+      </form>
     </section>
+    <p class="ok-note" id="passOk" role="status" hidden>암호가 확인됐어요.</p>
 
     <!-- 실시간 -->
     <section class="view" id="v-now" aria-label="실시간">
@@ -235,6 +248,7 @@ h2{font-size:20px;line-height:1.3;font-weight:700;margin-top:2px}
         <div class="box" id="nativeBox" hidden><b>화면을 꺼도 계속 보내요</b><p>상단에 '키링 연결 중' 알림이 떠 있는 동안 보내요. 배터리 '제한 없음'은 기기 설정에서 따로 바꿀 수 있어요.</p></div>
       </div>
       <p class="msg" id="bleMsg" role="status"></p>
+      <button type="button" class="go mute" id="passForget" hidden>이 폰에 저장한 암호 지우기</button>
     </section>
   </main>
   <nav class="tabs" aria-label="아래 메뉴"><div>
@@ -285,12 +299,56 @@ h2{font-size:20px;line-height:1.3;font-weight:700;margin-top:2px}
     const headers = store.pass ? { 'x-live-pass': store.pass } : {};
     if (data) headers['content-type'] = 'application/json';
     const res = await fetch(API + 'api/live/' + path, { method, headers, body: data ? JSON.stringify(data) : undefined });
-    if (res.status === 401) { $('passPanel').hidden = false; throw new Error('need_pass'); }
+    if (res.status === 401) { lock('저장한 암호가 맞지 않아요. 다시 입력해 주세요.'); throw new Error('need_pass'); }
     const body = await res.json();
     if (!res.ok) throw new Error(body.error || 'error');
     return body;
   }
-  $('passBtn').onclick = () => { store.pass = $('pass').value; save(); $('passPanel').hidden = true; boot(); };
+  // ── 잠금: 암호가 맞는지 서버에 먼저 물어보고, 맞을 때만 들어간다
+  let started = false;
+  const passSay = (msg, bad) => { $('passMsg').textContent = msg; $('passMsg').classList.toggle('err', !!bad); $('pass').classList.toggle('bad', !!bad); $('pass').setAttribute('aria-invalid', String(!!bad)); };
+  async function checkPass(pass) {
+    const res = await fetch(API + 'api/live/auth', { headers: { 'x-live-pass': pass } });
+    if (res.status === 401) return false;
+    if (!res.ok) throw new Error('server');
+    return true;
+  }
+  function lock(msg) {
+    store.pass = ''; save();
+    document.body.classList.add('locked'); $('passPanel').hidden = false; $('passOk').hidden = true;
+    $('mode').textContent = '잠김'; $('mode').classList.remove('real'); $('stamp').textContent = '';
+    passSay(msg || '', !!msg);
+    setTimeout(() => $('pass').focus(), 0);
+  }
+  function unlock() {
+    document.body.classList.remove('locked'); $('passPanel').hidden = true;
+    $('passForget').hidden = !store.pass;
+    passSay('');
+  }
+  $('passShow').onclick = () => {
+    const show = $('pass').type === 'password';
+    $('pass').type = show ? 'text' : 'password';
+    $('passShow').textContent = show ? '숨기기' : '보기'; $('passShow').setAttribute('aria-pressed', String(show));
+  };
+  $('pass').oninput = () => { if ($('pass').classList.contains('bad')) passSay(''); };
+  $('passForm').onsubmit = async (e) => {
+    e.preventDefault();
+    const pass = $('pass').value.trim();
+    if (!pass) { passSay('암호를 입력해 주세요.', true); return; }
+    $('passBtn').disabled = true; $('passBtn').textContent = '확인하는 중…'; passSay('');
+    try {
+      if (await checkPass(pass)) {
+        store.pass = pass; save(); $('pass').value = '';
+        unlock(); $('passOk').hidden = false; setTimeout(() => { $('passOk').hidden = true; }, 2500);
+        start();
+      } else {
+        passSay('암호가 맞지 않아요. 다시 입력해 주세요.', true);
+        $('pass').select(); $('pass').classList.remove('shake'); void $('pass').offsetWidth; $('pass').classList.add('shake');
+      }
+    } catch { passSay('서버에 닿지 않아요. 인터넷 연결을 확인하고 다시 눌러 주세요.', true); }
+    finally { $('passBtn').disabled = false; $('passBtn').textContent = '확인하고 들어가기 →'; }
+  };
+  $('passForget').onclick = () => { lock(); passSay('이 폰에 저장한 암호를 지웠어요.'); };
 
   // ── 미리보기 화면(키링 코드와 같은 자리에 그린다)
   const cv = $('oled'), ctx = cv.getContext('2d');
@@ -662,13 +720,23 @@ h2{font-size:20px;line-height:1.3;font-weight:700;margin-top:2px}
     catch { alertSay('보내지 못했어요. 봇 열쇠와 대화방 번호, 봇에게 먼저 말을 걸었는지 확인해 주세요.', true); }
   };
 
-  async function boot() {
-    try {
-      const h = await (await fetch(API + 'api/live/health')).json();
-      const real = h.real.subway || h.real.gbus;
-      $('mode').textContent = real ? '실제 정보' : '가상 정보'; $('mode').classList.toggle('real', real);
-    } catch { $('mode').textContent = '서버 없음'; }
+  let health = null;
+  function start() {
+    if (health) { const real = health.real.subway || health.real.gbus; $('mode').textContent = real ? '실제 정보' : '가상 정보'; $('mode').classList.toggle('real', real); }
     renderTrip(); tick(); pull(); loadAlerts();
+    started = true;
+  }
+  async function boot() {
+    try { health = await (await fetch(API + 'api/live/health')).json(); }
+    catch { $('mode').textContent = '서버 없음'; renderTrip(); tick(); return; }
+    if (!health.locked) { unlock(); $('passForget').hidden = true; return start(); }
+    // 잠긴 주소: 저장한 암호가 있으면 조용히 확인하고, 없거나 틀리면 잠금 화면을 띄운다
+    if (store.pass) {
+      try { if (await checkPass(store.pass)) { unlock(); return start(); } }
+      catch { $('mode').textContent = '서버 없음'; return; }
+      return lock('저장한 암호가 바뀌었어요. 새 암호를 입력해 주세요.');
+    }
+    lock();
   }
   boot();
 })();

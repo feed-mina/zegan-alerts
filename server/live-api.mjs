@@ -83,6 +83,8 @@ export async function liveApi(url, env, nowMs, pass = '') {
   if (p === '/api/live/health') return { status: 200, body: { ok: true, locked, real: { place: !!keys.kakao, subway: !!keys.subway, gbus: !!keys.gbus } } };
   // 인터넷에 올렸을 때 남이 내 키를 쓰지 못하게 하는 암호(LIVE_PASSCODE). 비워 두면 묻지 않는다.
   if (locked && pass !== env.LIVE_PASSCODE) return { status: 401, body: { error: 'need_pass' } };
+  // 화면의 암호 칸이 「맞는지」만 묻는 곳. 위 줄을 통과했으면 맞다.
+  if (p === '/api/live/auth') return { status: 200, body: { ok: true } };
 
   if (p === '/api/live/geocode') {
     const text = (q.get('q') || '').trim().slice(0, 80);

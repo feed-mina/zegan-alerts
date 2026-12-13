@@ -132,3 +132,10 @@ test('남은 초를 같이 보낸다: T 줄, 걷는 분, 모르는 차는 -1, �
     }
   }
 });
+
+test('API: 암호 확인 주소는 맞으면 200, 틀리면 401, 암호를 안 정했으면 늘 200', async () => {
+  assert.equal((await liveApi(u('/api/live/auth'), { LIVE_PASSCODE: 'p' }, 0, 'p')).status, 200);
+  assert.equal((await liveApi(u('/api/live/auth'), { LIVE_PASSCODE: 'p' }, 0, 'x')).status, 401);
+  assert.equal((await liveApi(u('/api/live/auth'), { LIVE_PASSCODE: 'p' }, 0, '')).status, 401);
+  assert.equal((await liveApi(u('/api/live/auth'), {}, 0, '')).status, 200);
+});
