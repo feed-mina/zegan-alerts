@@ -46,6 +46,7 @@ h2{font-size:20px;line-height:1.3;font-weight:700;margin-top:2px}
 .btn-row{display:flex;gap:var(--space-sm)}.btn-row .btn{flex:1}
 .go{background:none;border:0;padding:6px 0;text-align:left;font-size:14px;font-weight:600;color:var(--accent)}
 .go.mute{color:var(--sub);font-size:13px}
+#passForget{display:block;margin-top:24px;padding:12px 0;min-height:44px;text-decoration:underline;text-underline-offset:3px}
 .chips{display:flex;gap:var(--space-xs);flex-wrap:wrap;align-items:center}
 .chip{display:inline-block;font-size:12px;line-height:1.5;padding:2px 10px;border-radius:var(--radius-pill);background:var(--soft);color:var(--sub)}
 .chip.new{background:var(--accent-soft);color:var(--accent-ink);font-weight:700}
@@ -241,12 +242,12 @@ body.locked main>section:not(#passPanel),body.locked .tabs{display:none!importan
           <div class="picked" id="saveSummary"></div>
           <div><span class="lbl">시간 기준</span><div class="picks" id="timeMode" role="group" aria-label="시간 기준">
             <button type="button" class="chipbtn" data-mode="now" aria-pressed="true">지금 출발</button>
-            <button type="button" class="chipbtn" data-mode="arrive" aria-pressed="false">도착 시각 정하기</button></div></div>
+            <button type="button" class="chipbtn" data-mode="arrive" aria-pressed="false">도착 시각 지정</button></div></div>
           <div id="arriveBox" hidden><label class="lbl" for="arriveAt">도착하고 싶은 시각</label><input class="in" id="arriveAt" type="time" value="09:00"></div>
-          <div><span class="lbl" id="dirLbl">볼 노선·방향 (안 고르면 전체)</span><div class="picks" id="dirs" role="group" aria-labelledby="dirLbl"></div></div>
+          <div><span class="lbl" id="dirLbl">확인할 노선 (미선택 시 전체)</span><div class="picks" id="dirs" role="group" aria-labelledby="dirLbl"></div></div>
           <div class="two">
-            <div><span class="lbl" id="walkLbl" aria-label="타는 곳까지 걷는 시간"><span class="ft">타는 곳까지</span></span><div class="stepper" role="group" aria-labelledby="walkLbl"><button type="button" id="walkMinus" aria-label="1분 줄이기">−</button><b id="walkVal">5분</b><button type="button" id="walkPlus" aria-label="1분 늘리기">+</button></div></div>
-            <div><label class="lbl" for="dest">도착 이름</label><input class="in" id="dest" maxlength="12" placeholder="예: 사당"></div>
+            <div><span class="lbl" id="walkLbl" aria-label="타는 곳까지 걷는 시간"><span class="ft">타는 곳까지 걷는 시간</span></span><div class="stepper" role="group" aria-labelledby="walkLbl"><button type="button" id="walkMinus" aria-label="1분 줄이기">−</button><b id="walkVal">5분</b><button type="button" id="walkPlus" aria-label="1분 늘리기">+</button></div></div>
+            <div><label class="lbl" for="dest">도착지 이름</label><input class="in" id="dest" maxlength="12" placeholder="예: 사당"></div>
           </div>
           <div><label class="lbl" for="favName">구간 이름</label><input class="in" id="favName" maxlength="12" placeholder="예: 출근"></div>
           <button type="button" class="btn" id="favSave">구간 저장하기 →</button>
@@ -277,13 +278,14 @@ body.locked main>section:not(#passPanel),body.locked .tabs{display:none!importan
 
     <!-- 키링 -->
     <section class="view" id="v-board" hidden aria-label="키링">
-      <div class="cover"><small id="bleState">BOARD · 연결 안 됨</small><strong id="boardTitle">키링에 이렇게 떠요</strong>
-        <div class="pcb"><canvas id="oled" width="128" height="64" aria-label="키링 화면 미리보기"></canvas><span>0.96인치 · 실제 키링과 같은 내용</span></div></div>
+      <div class="cover"><small id="bleState">키링 · 연결 안 됨</small><strong id="boardTitle">키링에 이렇게 떠요</strong>
+        <div class="pcb"><canvas id="oled" width="128" height="64" aria-label="키링 화면 미리보기"></canvas><span>실제 키링 화면 미리보기 (0.96인치)</span></div></div>
       <div id="boardOff" class="view">
-        <div><p class="eyebrow">BOARD · 연결 안 됨</p><h2>키링을 켜고 연결해 주세요</h2><p class="desc">키링 화면에 '폰에서 연결'이 보이면 준비된 거예요.</p></div>
-        <ol class="steps"><li><em>01</em><b>키링 전원 켜기</b></li><li><em>02</em><b>폰 블루투스 켜기</b></li><li><em>03</em><b>아래 단추를 누르고 KRT-KEYRING 고르기</b></li></ol>
+        <div><h2>키링을 켜고 연결해 주세요</h2><p class="desc">키링 화면에 '폰에서 연결'이 보이면 준비된 거예요.</p></div>
+        <ol class="steps"><li><em>01</em><b>키링 전원 켜기</b></li><li><em>02</em><b>폰 블루투스 켜기</b></li><li><em>03</em><b>아래 버튼을 누르고 KRT-KEYRING 선택하기</b></li></ol>
         <button type="button" class="btn" id="bleBtn">키링 연결하기 →</button>
         <p class="desc" id="bleNote">웹에서는 안드로이드·PC 크롬만 연결돼요. 아이폰은 텔레그램 알림을 쓸 수 있어요.</p>
+        <button type="button" class="go" data-go="alert">알림 설정하기 →</button>
       </div>
       <div id="boardOn" class="view" hidden>
         <div class="chips"><span class="chip">5초마다 보냄</span><span class="chip">키링이 스스로 초 세기</span><span class="chip new" id="sentChip">연결됨</span></div>
@@ -292,7 +294,7 @@ body.locked main>section:not(#passPanel),body.locked .tabs{display:none!importan
         <div class="box" id="nativeBox" hidden><b>화면을 꺼도 계속 보내요</b><p>상단에 '키링 연결 중' 알림이 떠 있는 동안 보내요. 배터리 '제한 없음'은 기기 설정에서 따로 바꿀 수 있어요.</p></div>
       </div>
       <p class="msg" id="bleMsg" role="status"></p>
-      <button type="button" class="go mute" id="passForget" hidden>이 폰에 저장한 암호 지우기</button>
+      <button type="button" class="go mute" id="passForget" hidden>이 폰에 저장된 접속 암호 지우기</button>
     </section>
   </main>
   <nav class="tabs" aria-label="아래 메뉴"><div>
@@ -399,7 +401,7 @@ body.locked main>section:not(#passPanel),body.locked .tabs{display:none!importan
     } catch { passSay('서버에 닿지 않아요. 인터넷 연결을 확인하고 다시 눌러 주세요.', true); }
     finally { $('passBtn').disabled = false; $('passBtn').textContent = '확인하고 들어가기 →'; }
   };
-  $('passForget').onclick = () => { lock(); passSay('이 폰에 저장한 암호를 지웠어요.'); };
+  $('passForget').onclick = () => { lock(); passSay('이 폰에 저장된 접속 암호를 지웠어요.'); };
 
   // ── 미리보기 화면(키링 코드와 같은 자리에 그린다)
   const cv = $('oled'), ctx = cv.getContext('2d');
@@ -452,7 +454,7 @@ body.locked main>section:not(#passPanel),body.locked .tabs{display:none!importan
       mode = r.mode;
       // 경로로 만든 전철 구간: 처음 받은 도착 정보에서 「같은 노선 · 다음 역 방면」 방향을 찾아 저장한다
       if (t.match && !t.keys.length) { const k = L.routeKeys(raw, t.match); if (k.length) { t.keys = k; save(); } }
-      $('mode').textContent = r.mode === 'real' ? '실제 정보' : '가상 정보'; $('mode').classList.toggle('real', r.mode === 'real');
+      $('mode').textContent = r.mode === 'real' ? '실시간' : '가상 정보'; $('mode').classList.toggle('real', r.mode === 'real');
       renderDirs(); tick();
     } catch (e) {
       if (++fails >= 3) { raw = []; tick(); }
@@ -549,7 +551,7 @@ body.locked main>section:not(#passPanel),body.locked .tabs{display:none!importan
 
   // ── 블루투스
   const bleSay = (msg, on) => {
-    $('bleState').textContent = 'BOARD · ' + msg;
+    $('bleState').textContent = '키링 · ' + msg;
     $('boardTitle').textContent = on ? '가방에서도 보여요' : '키링에 이렇게 떠요';
     $('boardOff').hidden = !!on; $('boardOn').hidden = !on;
   };
@@ -575,7 +577,7 @@ body.locked main>section:not(#passPanel),body.locked .tabs{display:none!importan
   }
   function dropped() {
     writer = null; bleSay('연결 끊김');
-    if (device && !device.userClosed) setTimeout(() => link().catch(() => { $('bleMsg').textContent = '다시 연결하지 못했어요. 단추를 눌러 주세요.'; }), 2000);
+    if (device && !device.userClosed) setTimeout(() => link().catch(() => { $('bleMsg').textContent = '다시 연결하지 못했어요. 버튼을 눌러 주세요.'; }), 2000);
   }
   $('bleOff').onclick = async () => {
     if (!writer) return;
@@ -690,7 +692,7 @@ body.locked main>section:not(#passPanel),body.locked .tabs{display:none!importan
         h.append(icEl('clock', '약 ' + x.totalMin + '분', '', 'b'), icEl('swap', x.transfers + '번' + (x.fare ? ' · ' + x.fare.toLocaleString('ko-KR') + '원' : ''), '환승 ' + x.transfers + '번' + (x.fare ? ', ' + x.fare.toLocaleString('ko-KR') + '원' : '')));
         const f = x.first, firstName = f.type === 'subway' ? f.line + ' ' + f.station + '역' : (f.names || []).slice(0, 3).join('·') + '번 ' + x.from;
         const p = x.legs ? legsEl(x.legs) : el('p', '', L.routeText(x));
-        const sm = el('small'); sm.append('첫 차 · ' + firstName + ' · 타는 곳까지 ', walkEl(x.firstWalkMin));
+        const sm = el('small'); sm.append('첫 차 · ' + firstName + ' · 타는 곳까지 걸어서 ', walkEl(x.firstWalkMin));
         b.append(h, p, sm);
         b.onclick = () => chooseRoute(x);
         return b;
@@ -752,7 +754,7 @@ body.locked main>section:not(#passPanel),body.locked .tabs{display:none!importan
     const t = trip(); if (!t) return step('from');
     $('saveSummary').replaceChildren(el('b', '', (t.origin || t.name) + ' → ' + (t.dest || '도착지 없음')), el('br'),
       ...withWalk(t.route ? t.route.text + ' · 약 ' + t.route.totalMin + '분' : (t.type === 'subway' ? '전철 ' : '버스 ') + t.name + '에서 타기'));
-    $('dirTitle').textContent = t.route ? '이 길로 저장할까요?' : '이 정류장으로 저장할까요?';
+    $('dirTitle').textContent = t.route ? '이 구간으로 저장할까요?' : '이 정류장으로 저장할까요?';
     for (const b of $('timeMode').children) b.setAttribute('aria-pressed', String(b.dataset.mode === (t.timeMode || 'now')));
     $('arriveBox').hidden = t.timeMode !== 'arrive'; if (t.target) $('arriveAt').value = t.target;
     $('walkVal').textContent = (Number(t.walk) || 0) + '분';
@@ -769,6 +771,7 @@ body.locked main>section:not(#passPanel),body.locked .tabs{display:none!importan
   $('arriveAt').onchange = () => { const t = trip(); if (t && t.timeMode === 'arrive') { t.target = $('arriveAt').value; save(); tick(); } };
   function renderDirs() {
     const t = trip(); if (!t) { $('dirs').replaceChildren(); return; }
+    $('dirLbl').textContent = (t.type === 'subway' ? '확인할 노선·방향' : '확인할 노선') + ' (미선택 시 전체)';
     const seen = new Map();
     for (const r of raw) if (!seen.has(r.key)) seen.set(r.key, r.kind === 'B' ? r.name : [r.line, r.updn, r.toward].filter(Boolean).join(' · '));
     for (const k of t.keys) if (!seen.has(k)) seen.set(k, k.replace('|', ' · '));
@@ -867,7 +870,7 @@ body.locked main>section:not(#passPanel),body.locked .tabs{display:none!importan
 
   let health = null;
   function start() {
-    if (health) { const real = health.real.subway || health.real.gbus; $('mode').textContent = real ? '실제 정보' : '가상 정보'; $('mode').classList.toggle('real', real); }
+    if (health) { const real = health.real.subway || health.real.gbus; $('mode').textContent = real ? '실시간' : '가상 정보'; $('mode').classList.toggle('real', real); }
     renderTrip(); tick(); pull(); loadAlerts();
     started = true;
   }
