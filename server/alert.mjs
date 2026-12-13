@@ -106,7 +106,7 @@ export async function alertApi(method, path, body, env, store, pass = '') {
     return { status: 200, body: { plans } };
   }
   if (path === '/api/live/alert/test' && method === 'POST') {
-    const ok = await sendTelegram(env, '도착 키링 테스트 알림입니다. 이 글이 보이면 연결된 것입니다.');
+    const ok = await sendTelegram(env, 'Zegan 테스트 알림입니다. 이 글이 보이면 연결된 것입니다.');
     return { status: ok ? 200 : 502, body: ok ? { ok: true } : { error: 'telegram_failed' } };
   }
   return { status: 404, body: { error: 'not_found' } };

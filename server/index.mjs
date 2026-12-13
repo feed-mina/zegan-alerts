@@ -36,6 +36,7 @@ async function livePage() {
   return HEAD + html.replace('/*__LIVE__*/', () => live) + '</body></html>';
 }
 
+const STATIC = { '/icon.svg': 'image/svg+xml', '/icon-192.png': 'image/png', '/icon-512.png': 'image/png', '/favicon.ico': 'image/png', '/manifest.webmanifest': 'application/manifest+json' };
 const send = (res, code, body, type = 'application/json; charset=utf-8') => {
   res.writeHead(code, { 'content-type': type, 'cache-control': 'no-store' });
   res.end(typeof body === 'string' ? body : JSON.stringify(body));
@@ -56,6 +57,8 @@ const server = http.createServer(async (req, res) => {
   try {
     // LIVE_HOME=1 이면 첫 주소(/)에서 실시간 도착 화면을 낸다(서버에 올렸을 때).
     if (req.method === 'GET' && p === '/') return send(res, 200, process.env.LIVE_HOME === '1' ? await livePage() : await page(), 'text/html; charset=utf-8');
+    // 로고·앱 아이콘 같은 정해진 파일만 낸다(web/static).
+    if (req.method === 'GET' && STATIC[p]) { res.writeHead(200, { 'content-type': STATIC[p], 'cache-control': 'public, max-age=3600' }); return res.end(await readFile(new URL('web/static' + p, root))); }
     if (req.method === 'GET' && p === '/live') return send(res, 200, await livePage(), 'text/html; charset=utf-8');
     if (p.startsWith('/api/live/alert')) {
       let body = null;

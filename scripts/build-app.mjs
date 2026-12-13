@@ -1,7 +1,7 @@
 // 안드로이드 앱에 넣을 화면을 만든다: web/live.html + shared/live.js + app/native.js → dist/app/index.html
 // 앱 안의 화면은 폰 속 파일이라, 도착 정보를 받아 올 창구 주소를 여기서 적어 넣는다(열쇠가 아니라 주소만).
 //   KRT_API_URL=https://내주소.workers.dev npm run app:build
-import { readFile, writeFile, mkdir } from 'node:fs/promises';
+import { readFile, writeFile, mkdir, cp } from 'node:fs/promises';
 import { build } from 'esbuild';
 
 const api = (process.env.KRT_API_URL || '').trim().replace(/\/+$/, '');
@@ -17,4 +17,5 @@ const head = '<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta n
 await mkdir(new URL('dist/app/', root), { recursive: true });
 await writeFile(new URL('dist/app/index.html', root),
   head + script('globalThis.KRT_API=' + JSON.stringify(api + '/')) + script(native.outputFiles[0].text) + html.replace('/*__LIVE__*/', () => live) + '</body></html>');
+await cp(new URL('web/static/', root), new URL('dist/app/', root), { recursive: true });   // 로고·앱 아이콘
 console.log('dist/app/index.html · 창구 ' + api);

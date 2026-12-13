@@ -1,6 +1,6 @@
 {
   "appId": "com.feedmina.krtkeyring",
-  "appName": "도착 키링",
+  "appName": "Zegan",
   "webDir": "dist/app",
   "plugins": {
     "CapacitorHttp": { "enabled": true }
