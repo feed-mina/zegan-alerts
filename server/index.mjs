@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 // 웹 화면과 API를 한 서버에서 낸다. 외부 패키지 없이 Node 기본 기능만 쓴다.
 //   node server/index.mjs        → http://localhost:8787
 // 지키는 것: 키는 서버에만 · 주소/좌표/공급사 응답은 로그·파일에 남기지 않음 · 안내는 메모리에만.
@@ -18,7 +19,7 @@ const KAKAO = process.env.KAKAO_REST_API_KEY || '';
 const hub = new C.DeviceHub();
 const root = new URL('../', import.meta.url);
 // 알림 저장소: DATA_DIR(기본 ./data) 안의 파일. 호스팅어 같은 서버에서는 도커 볼륨으로 남긴다.
-const DATA_DIR = process.env.DATA_DIR || new URL('../data/', import.meta.url).pathname;
+const DATA_DIR = process.env.DATA_DIR || fileURLToPath(new URL('../data/', import.meta.url));
 const store = await fileStore(DATA_DIR.replace(/\/?$/, '/') + 'alerts.json');
 // 1분마다 「지금 출발」 텔레그램 알림을 살핀다(텔레그램 값과 암호가 없으면 아무것도 하지 않는다).
 setInterval(() => { runAlerts(process.env, store, Date.now()).catch(() => {}); }, 60_000).unref();

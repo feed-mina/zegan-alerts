@@ -3,6 +3,7 @@
 //   KRT_API_URL=https://내주소.workers.dev npm run app:build
 import { readFile, writeFile, mkdir, cp } from 'node:fs/promises';
 import { build } from 'esbuild';
+import { fileURLToPath } from 'node:url';
 
 const api = (process.env.KRT_API_URL || '').trim().replace(/\/+$/, '');
 if (!/^https:\/\/[a-z0-9.-]+(:\d+)?$/i.test(api)) {
@@ -11,7 +12,7 @@ if (!/^https:\/\/[a-z0-9.-]+(:\d+)?$/i.test(api)) {
 }
 const root = new URL('../', import.meta.url);
 const [html, live] = await Promise.all([readFile(new URL('web/live.html', root), 'utf8'), readFile(new URL('shared/live.js', root), 'utf8')]);
-const native = await build({ entryPoints: [new URL('app/native.js', root).pathname], bundle: true, format: 'iife', minify: true, write: false, target: 'es2020' });
+const native = await build({ entryPoints: [fileURLToPath(new URL('app/native.js', root))], bundle: true, format: 'iife', minify: true, write: false, target: 'es2020' });
 const script = (code) => '<script>' + code.replace(/<\/script/gi, '<\\/script') + '</script>';
 const head = '<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"></head><body>';
 await mkdir(new URL('dist/app/', root), { recursive: true });
