@@ -102,6 +102,9 @@ h2{font-size:20px;line-height:1.3;font-weight:700;margin-top:2px}
 .picked b{color:var(--ink)}
 .plan{font-size:14px;font-weight:600;margin-top:var(--space-sm)}
 .plan.warn{color:var(--hurry)}
+.ft{display:inline-flex;align-items:center;gap:3px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.ft::before{content:"";display:inline-block;width:1.05em;height:1.05em;flex:none;background:currentColor;
+  -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cellipse cx='7.5' cy='7' rx='3' ry='4.6'/%3E%3Cellipse cx='7.8' cy='14.6' rx='2.2' ry='1.9'/%3E%3Cellipse cx='16.5' cy='10.4' rx='3' ry='4.6'/%3E%3Cellipse cx='16.2' cy='18' rx='2.2' ry='1.9'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cellipse cx='7.5' cy='7' rx='3' ry='4.6'/%3E%3Cellipse cx='7.8' cy='14.6' rx='2.2' ry='1.9'/%3E%3Cellipse cx='16.5' cy='10.4' rx='3' ry='4.6'/%3E%3Cellipse cx='16.2' cy='18' rx='2.2' ry='1.9'/%3E%3C/svg%3E") center/contain no-repeat}
 .near button{display:flex;width:100%;justify-content:space-between;align-items:center;gap:var(--space-sm);text-align:left;background:none;border:0;padding:10px 0;min-height:48px}
 .near li{border-top:1px solid var(--line)}.near li:first-child{border-top:0}
 .near b{font-weight:600;display:block}.near small{display:block;font-size:12px;color:var(--sub)}
@@ -228,7 +231,7 @@ body.locked main>section:not(#passPanel),body.locked .tabs{display:none!importan
           <div id="arriveBox" hidden><label class="lbl" for="arriveAt">도착하고 싶은 시각</label><input class="in" id="arriveAt" type="time" value="09:00"></div>
           <div><span class="lbl" id="dirLbl">볼 노선·방향 (안 고르면 전체)</span><div class="picks" id="dirs" role="group" aria-labelledby="dirLbl"></div></div>
           <div class="two">
-            <div><span class="lbl" id="walkLbl">타는 곳까지 도보</span><div class="stepper" role="group" aria-labelledby="walkLbl"><button type="button" id="walkMinus" aria-label="1분 줄이기">−</button><b id="walkVal">5분</b><button type="button" id="walkPlus" aria-label="1분 늘리기">+</button></div></div>
+            <div><span class="lbl" id="walkLbl" aria-label="타는 곳까지 걷는 시간"><span class="ft">타는 곳까지</span></span><div class="stepper" role="group" aria-labelledby="walkLbl"><button type="button" id="walkMinus" aria-label="1분 줄이기">−</button><b id="walkVal">5분</b><button type="button" id="walkPlus" aria-label="1분 늘리기">+</button></div></div>
             <div><label class="lbl" for="dest">도착 이름</label><input class="in" id="dest" maxlength="12" placeholder="예: 사당"></div>
           </div>
           <div><label class="lbl" for="favName">구간 이름</label><input class="in" id="favName" maxlength="12" placeholder="예: 출근"></div>
@@ -309,6 +312,9 @@ body.locked main>section:not(#passPanel),body.locked .tabs{display:none!importan
 
   let raw = [], fetchedAt = 0, view = 0, shownPos = [0, 0, 0], frameState = null, fails = 0, mode = '';
   const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
+  // 걷는 시간은 '도보' 글씨 대신 발걸음 아이콘으로 보여 준다.
+  const walkEl = (min, cls = '') => { const e = el('span', 'ft' + (cls ? ' ' + cls : ''), min + '분'); e.setAttribute('aria-label', '도보 ' + min + '분'); return e; };
+  const withWalk = (text) => String(text).split(/도보 (\d+)분/).map((part, i) => (i % 2 ? walkEl(part) : document.createTextNode(part)));
 
   // ── 아래 메뉴: 실시간 · 구간 · 알림 · 키링
   function go(v) {
@@ -474,7 +480,7 @@ body.locked main>section:not(#passPanel),body.locked .tabs{display:none!importan
   }
   function renderPlan(t, rows, walk) {
     const plan = $('nowPlan');
-    $('nowRoute').hidden = !t.route; if (t.route) $('nowRoute').textContent = '경로 · ' + t.route.text + ' · 환승 ' + t.route.transfers + '번 · 약 ' + t.route.totalMin + '분';
+    $('nowRoute').hidden = !t.route; if (t.route) $('nowRoute').replaceChildren(...withWalk('경로 · ' + t.route.text + ' · 환승 ' + t.route.transfers + '번 · 약 ' + t.route.totalMin + '분'));
     let text = '', warn = false;
     const catchable = rows.find((r) => r.sec >= 0 && r.sec >= walk * 60);
     if (t.timeMode === 'arrive') {
@@ -491,7 +497,7 @@ body.locked main>section:not(#passPanel),body.locked .tabs{display:none!importan
     plan.hidden = !text; plan.textContent = text; plan.classList.toggle('warn', warn);
   }
   function renderNow(t, rows, walk) {
-    $('nowEyebrow').textContent = 'NOW · ' + t.name + (t.dest ? ' → ' + t.dest : '') + (walk ? ' · 도보 ' + walk + '분' : '');
+    $('nowEyebrow').replaceChildren('NOW · ' + t.name + (t.dest ? ' → ' + t.dest : '') + (walk ? ' · ' : ''), ...(walk ? [walkEl(walk)] : []));
     $('stamp').textContent = fetchedAt ? new Date(fetchedAt).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }) + ' 기준' : '';
     const first = rows[0];
     renderPlan(t, rows, walk);
@@ -664,7 +670,9 @@ body.locked main>section:not(#passPanel),body.locked .tabs{display:none!importan
         const b = el('button', 'route'), h = el('div', 'h'); b.type = 'button';
         h.append(el('b', '', '약 ' + x.totalMin + '분'), el('span', '', '환승 ' + x.transfers + '번' + (x.fare ? ' · ' + x.fare.toLocaleString('ko-KR') + '원' : '')));
         const f = x.first, firstName = f.type === 'subway' ? f.line + ' ' + f.station + '역' : (f.names || []).slice(0, 3).join('·') + '번 ' + x.from;
-        b.append(h, el('p', '', L.routeText(x)), el('small', '', '첫 차 · ' + firstName + ' · 타는 곳까지 도보 ' + x.firstWalkMin + '분'));
+        const p = el('p'); p.append(...withWalk(L.routeText(x)));
+        const sm = el('small'); sm.append('첫 차 · ' + firstName + ' · 타는 곳까지 ', walkEl(x.firstWalkMin));
+        b.append(h, p, sm);
         b.onclick = () => chooseRoute(x);
         return b;
       }));
@@ -697,11 +705,11 @@ body.locked main>section:not(#passPanel),body.locked .tabs{display:none!importan
     }));
     $('nearList').replaceChildren(...list.map((x) => {
       const li = el('li'), b = el('button'), d = el('div'); b.type = 'button';
-      d.append(el('b', '', x.name), el('small', '', x.sub)); b.append(d, el('span', 'n', '도보 ' + x.walk + '분'));
+      d.append(el('b', '', x.name), el('small', '', x.sub)); b.append(d, walkEl(x.walk, 'n'));
       b.onclick = () => { setTrip({ ...x.trip, dest: draft.to ? draft.to.name : '', origin: draft.from ? draft.from.name : '', timeMode: 'now', target: '' }); step('save'); };
       li.append(b); return li;
     }));
-    if (!list.length) $('nearList').append(el('li', 'desc', nearFilter === 'gbus' ? '가까운 경기 버스 정류장이 없어요 (도보 7분 이내).' : '가까운 타는 곳이 없어요.'));
+    if (!list.length) $('nearList').append(el('li', 'desc', nearFilter === 'gbus' ? '가까운 경기 버스 정류장이 없어요 (걸어서 7분 안).' : '가까운 타는 곳이 없어요.'));
   }
   async function showNear(place) {
     $('fromMsg').textContent = '가까운 역과 정류장을 찾는 중…';
@@ -724,7 +732,7 @@ body.locked main>section:not(#passPanel),body.locked .tabs{display:none!importan
   function renderSave() {
     const t = trip(); if (!t) return step('from');
     $('saveSummary').replaceChildren(el('b', '', (t.origin || t.name) + ' → ' + (t.dest || '도착지 없음')), el('br'),
-      t.route ? t.route.text + ' · 약 ' + t.route.totalMin + '분' : (t.type === 'subway' ? '전철 ' : '버스 ') + t.name + '에서 타기');
+      ...withWalk(t.route ? t.route.text + ' · 약 ' + t.route.totalMin + '분' : (t.type === 'subway' ? '전철 ' : '버스 ') + t.name + '에서 타기'));
     $('dirTitle').textContent = t.route ? '이 길로 저장할까요?' : '이 정류장으로 저장할까요?';
     for (const b of $('timeMode').children) b.setAttribute('aria-pressed', String(b.dataset.mode === (t.timeMode || 'now')));
     $('arriveBox').hidden = t.timeMode !== 'arrive'; if (t.target) $('arriveAt').value = t.target;
@@ -770,7 +778,7 @@ body.locked main>section:not(#passPanel),body.locked .tabs{display:none!importan
   };
   function tripCard(kind, title, keys, walk, on, acts) {
     const card = el('div', 'trip' + (on ? ' on' : '')), d = el('div'), chips = el('div', 'chips');
-    chips.append(...(keys.length ? keys.map((k) => el('span', 'chip', k.replace('|', ' '))) : [el('span', 'chip', '전체 노선')]), el('span', 'walk', '도보 ' + walk + '분'));
+    chips.append(...(keys.length ? keys.map((k) => el('span', 'chip', k.replace('|', ' '))) : [el('span', 'chip', '전체 노선')]), walkEl(walk, 'walk'));
     d.append(el('span', 'kind', kind), el('b', '', title), chips);
     card.append(d, acts); return card;
   }
