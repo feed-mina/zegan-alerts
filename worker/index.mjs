@@ -9,6 +9,8 @@ const json = (body, status) => Response.json(body, { status, headers: { 'cache-c
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    // 화면은 첫 주소(/)에 있다. PC 서버와 같은 주소(/live)로 와도 같은 화면을 준다.
+    if (url.pathname === '/live' || url.pathname === '/live/') return env.ASSETS.fetch(new Request(new URL('/', url), request));
     if (!url.pathname.startsWith('/api/live/')) return env.ASSETS.fetch(request);
     const pass = request.headers.get('x-live-pass') || '';
     try {

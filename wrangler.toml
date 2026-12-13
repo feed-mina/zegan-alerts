@@ -2,6 +2,8 @@
 name = "zegan-alerts"
 main = "worker/index.mjs"
 compatibility_date = "2026-11-01"
+# 인터넷 주소(https://zegan-alerts.<계정>.workers.dev)를 켠다. 꺼져 있으면 Cloudflare 화면에 "No URLs enabled"가 뜨고 404 가 난다.
+workers_dev = true
 
 [assets]
 directory = "dist/live"
