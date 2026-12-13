@@ -1,5 +1,9 @@
 # 호스팅어 VPS 에 올리기. 이미 돌고 있는 Traefik(HTTPS 담당) 뒤에 붙인다.
 # 값은 같은 폴더의 .env 에 적는다(.env.example 참고). 열쇠는 이 파일에 적지 않는다.
+#
+# 호스팅어 기본 Traefik 은 서버 네트워크(host)로 돌아서, 이 컨테이너는 따로 네트워크를 맞추지 않아도 찾아간다.
+# Traefik 이 다른 도커 네트워크(예: traefik-proxy)에 있다면 docker-compose.network.yml 을 같이 쓴다:
+#   docker compose -f docker-compose.yml -f docker-compose.network.yml up -d --build
 services:
   zegan-alerts:
     build: .
@@ -12,11 +16,8 @@ services:
       PORT: "8787"
     volumes:
       - ./data:/data            # 알림 계획 파일. 컨테이너를 다시 만들어도 남는다.
-    networks:
-      - web
     labels:
       - traefik.enable=true
-      - traefik.docker.network=${TRAEFIK_NETWORK}
       - traefik.http.routers.zegan.rule=Host(`${DOMAIN}`)
       - traefik.http.routers.zegan.entrypoints=${TRAEFIK_ENTRYPOINT:-websecure}
       - traefik.http.routers.zegan.tls=true
@@ -26,7 +27,3 @@ services:
       options:
         max-size: "1m"
         max-file: "3"
-networks:
-  web:
-    external: true
-    name: ${TRAEFIK_NETWORK}
