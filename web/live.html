@@ -92,6 +92,16 @@ h2{font-size:20px;line-height:1.3;font-weight:700;margin-top:2px}
 .dots{display:flex;gap:6px}.dots i{flex:1;height:4px;border-radius:2px;background:var(--line)}.dots i.on{background:var(--ink)}
 .bar{display:flex;justify-content:space-between;align-items:center}
 .bar b{font-size:16px}
+.route{display:block;width:100%;text-align:left;background:var(--bg);border:1px solid var(--line);border-radius:var(--radius-md);padding:12px 14px}
+.route:hover{border-color:var(--ink)}
+.route .h{display:flex;justify-content:space-between;gap:var(--space-sm);align-items:baseline}
+.route .h b{font-size:18px;font-variant-numeric:tabular-nums}.route .h span{font-size:12px;color:var(--sub);white-space:nowrap}
+.route p{margin-top:4px;font-size:14px;font-weight:600}
+.route small{display:block;margin-top:4px;font-size:12px;color:var(--sub)}
+.picked{font-size:13px;color:var(--sub);background:var(--soft);border-radius:var(--radius-sm);padding:8px 12px}
+.picked b{color:var(--ink)}
+.plan{font-size:14px;font-weight:600;margin-top:var(--space-sm)}
+.plan.warn{color:var(--hurry)}
 .near button{display:flex;width:100%;justify-content:space-between;align-items:center;gap:var(--space-sm);text-align:left;background:none;border:0;padding:10px 0;min-height:48px}
 .near li{border-top:1px solid var(--line)}.near li:first-child{border-top:0}
 .near b{font-weight:600;display:block}.near small{display:block;font-size:12px;color:var(--sub)}
@@ -156,16 +166,17 @@ body.locked main>section:not(#passPanel),body.locked .tabs{display:none!importan
     <!-- 실시간 -->
     <section class="view" id="v-now" aria-label="실시간">
       <div id="nowEmpty" class="view">
-        <div><p class="eyebrow">START · 출발지가 없어요</p><h1>어디서 타세요?</h1><p class="desc" style="margin-top:8px">출발지를 정하면 가장 빠른 차와 남은 시간이 여기에 떠요.</p></div>
-        <button type="button" class="btn" id="startSetup">출발지 설정하기 →</button>
+        <div><p class="eyebrow">START · 구간이 없어요</p><h1>어디서 어디로 가세요?</h1><p class="desc" style="margin-top:8px">출발지와 도착지를 정하면 맞는 대중교통을 찾고, 첫 차가 언제 오는지와 언제 나가야 하는지 알려 드려요.</p></div>
+        <button type="button" class="btn" id="startSetup">구간 만들기 →</button>
       </div>
       <div id="nowBody" class="view" hidden>
-        <div><p class="eyebrow" id="nowEyebrow"></p><h1 id="nowTitle" aria-live="polite"></h1><span class="say" id="nowSay" hidden></span></div>
+        <div><p class="eyebrow" id="nowEyebrow"></p><h1 id="nowTitle" aria-live="polite"></h1><span class="say" id="nowSay" hidden></span><p class="plan" id="nowPlan" hidden></p></div>
         <div class="cover" id="nowCover">
           <div class="head"><div><small id="cvKind"></small><strong id="cvName"></strong></div><div class="eta" id="cvEta"></div></div>
           <div class="track" aria-hidden="true"><i class="stop" style="left:0%"></i><i class="stop" style="left:24%"></i><i class="stop" style="left:48%"></i><i class="stop" style="left:72%"></i><i class="st"></i><i class="veh" id="cvVeh" style="left:0"></i></div>
           <div class="chips" id="cvChips"></div>
         </div>
+        <p class="desc" id="nowRoute" hidden></p>
         <div id="nextBox"><p class="eyebrow" id="nextEyebrow"></p><ul class="rows" id="nextRows"></ul></div>
         <p class="msg" id="liveMsg" role="status"></p>
         <button type="button" class="go" data-go="trip">다른 구간 보기 →</button>
@@ -182,30 +193,46 @@ body.locked main>section:not(#passPanel),body.locked .tabs{display:none!importan
         <p class="desc">구간은 8개까지 이 폰에만 저장돼요. 알림은 '알림'에서 구간마다 켜요.</p>
       </div>
       <div id="setup" class="view" hidden>
-        <div class="bar"><b>출발지 설정</b><button type="button" class="go mute" id="setupClose">닫기</button></div>
-        <div class="dots" id="dots" aria-hidden="true"><i></i><i></i><i></i></div>
-        <div id="st1" class="view">
-          <div><p class="eyebrow">FROM · 1 / 3</p><h2>어디서 타세요?</h2><p class="desc">주소를 찾으면 가까운 역과 정류장이 도보 시간과 함께 나와요.</p></div>
-          <button type="button" class="btn" id="fromAddr">주소 찾기 →</button>
-          <button type="button" class="btn ghost" id="fromHere">지금 위치로 찾기</button>
+        <div class="bar"><b>구간 만들기</b><button type="button" class="go mute" id="setupClose">닫기</button></div>
+        <div class="dots" id="dots" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+        <div id="st-from" class="view">
+          <div><p class="eyebrow">FROM · 1 / 4</p><h2>어디서 출발하세요?</h2><p class="desc">집이나 회사 주소를 찾거나, 지금 있는 곳에서 시작해요.</p></div>
+          <button type="button" class="btn" id="fromAddr">출발지 주소 찾기 →</button>
+          <button type="button" class="btn ghost" id="fromHere">지금 위치로 시작</button>
         </div>
-        <div id="st2" class="view" hidden>
-          <div><p class="eyebrow">NEAR · 2 / 3 · 도보 20분 이내</p><h2 id="nearTitle">가까운 타는 곳</h2></div>
+        <div id="st-to" class="view" hidden>
+          <div><p class="eyebrow">TO · 2 / 4</p><h2>어디로 가세요?</h2></div>
+          <p class="picked" id="fromPicked"></p>
+          <button type="button" class="btn" id="toAddr">도착지 주소 찾기 →</button>
+          <button type="button" class="go mute" data-step="from">← 출발지 다시 정하기</button>
+        </div>
+        <div id="st-route" class="view" hidden>
+          <div><p class="eyebrow" id="routeEyebrow">ROUTE · 3 / 4</p><h2>어떤 길로 갈까요?</h2></div>
+          <p class="picked" id="routePicked"></p>
+          <div class="trips" id="routeList"></div>
+          <button type="button" class="go" id="toNear">경로 대신 출발지 근처 정류장에서 고르기 →</button>
+          <button type="button" class="go mute" data-step="to">← 도착지 다시 정하기</button>
+        </div>
+        <div id="st-near" class="view" hidden>
+          <div><p class="eyebrow">NEAR · 출발지 근처 · 직선거리 기준</p><h2 id="nearTitle">가까운 타는 곳</h2><p class="desc">오른쪽 숫자는 걸어가는 시간이에요.</p></div>
           <div class="picks" id="nearTabs" role="group" aria-label="종류"></div>
           <ul class="near" id="nearList"></ul>
-          <button type="button" class="go mute" data-step="1">← 주소 다시 찾기</button>
+          <button type="button" class="go mute" data-step="route">← 경로 목록으로</button>
         </div>
-        <div id="st3" class="view" hidden>
-          <div><p class="eyebrow" id="dirEyebrow">ROUTE · 3 / 3</p><h2 id="dirTitle">어느 차를 볼까요?</h2><p class="desc" id="dirDesc">안 고르면 전체 노선이 보여요.</p></div>
-          <div class="picks" id="dirs" role="group" aria-label="볼 노선"></div>
+        <div id="st-save" class="view" hidden>
+          <div><p class="eyebrow" id="dirEyebrow">SAVE · 4 / 4</p><h2 id="dirTitle">이렇게 저장할까요?</h2></div>
+          <div class="picked" id="saveSummary"></div>
+          <div><span class="lbl">시간 기준</span><div class="picks" id="timeMode" role="group" aria-label="시간 기준">
+            <button type="button" class="chipbtn" data-mode="now" aria-pressed="true">지금 출발</button>
+            <button type="button" class="chipbtn" data-mode="arrive" aria-pressed="false">도착 시각 정하기</button></div></div>
+          <div id="arriveBox" hidden><label class="lbl" for="arriveAt">도착하고 싶은 시각</label><input class="in" id="arriveAt" type="time" value="09:00"></div>
+          <div><span class="lbl" id="dirLbl">볼 노선·방향 (안 고르면 전체)</span><div class="picks" id="dirs" role="group" aria-labelledby="dirLbl"></div></div>
           <div class="two">
-            <div><span class="lbl" id="walkLbl">도보 시간</span><div class="stepper" role="group" aria-labelledby="walkLbl"><button type="button" id="walkMinus" aria-label="1분 줄이기">−</button><b id="walkVal">5분</b><button type="button" id="walkPlus" aria-label="1분 늘리기">+</button></div></div>
-            <div><label class="lbl" for="dest">도착 이름</label><input class="in" id="dest" maxlength="12" placeholder="예: 잠실"></div>
+            <div><span class="lbl" id="walkLbl">타는 곳까지 도보</span><div class="stepper" role="group" aria-labelledby="walkLbl"><button type="button" id="walkMinus" aria-label="1분 줄이기">−</button><b id="walkVal">5분</b><button type="button" id="walkPlus" aria-label="1분 늘리기">+</button></div></div>
+            <div><label class="lbl" for="dest">도착 이름</label><input class="in" id="dest" maxlength="12" placeholder="예: 사당"></div>
           </div>
-          <div><button type="button" class="go" id="toAddr">도착지를 주소로 찾기 →</button><div class="picks" id="destCands"></div></div>
           <div><label class="lbl" for="favName">구간 이름</label><input class="in" id="favName" maxlength="12" placeholder="예: 출근"></div>
           <button type="button" class="btn" id="favSave">구간 저장하기 →</button>
-          <button type="button" class="go mute" data-step="1">← 타는 곳 다시 고르기</button>
         </div>
         <p class="msg" id="fromMsg" role="status"></p>
       </div>
@@ -301,7 +328,7 @@ body.locked main>section:not(#passPanel),body.locked .tabs{display:none!importan
     const res = await fetch(API + 'api/live/' + path, { method, headers, body: data ? JSON.stringify(data) : undefined });
     if (res.status === 401) { lock('저장한 암호가 맞지 않아요. 다시 입력해 주세요.'); throw new Error('need_pass'); }
     const body = await res.json();
-    if (!res.ok) throw new Error(body.error || 'error');
+    if (!res.ok) throw Object.assign(new Error(body.error || 'error'), { detail: body.detail || '' });
     return body;
   }
   // ── 잠금: 암호가 맞는지 서버에 먼저 물어보고, 맞을 때만 들어간다
@@ -395,10 +422,12 @@ body.locked main>section:not(#passPanel),body.locked .tabs{display:none!importan
     const t = trip();
     if (!t || (document.hidden && !writer)) return;
     try {
-      const q = t.type === 'gbus' ? 'type=gbus&stop=' + encodeURIComponent(t.stop) : 'type=subway&station=' + encodeURIComponent(t.station);
+      const q = t.type === 'subway' ? 'type=subway&station=' + encodeURIComponent(t.station) : 'type=' + t.type + '&stop=' + encodeURIComponent(t.stop);
       const r = await api('arrivals?' + q);
       raw = r.rows.map((row) => ({ ...row, eta0: row.etaSec })); fetchedAt = Date.now(); fails = 0;
       mode = r.mode;
+      // 경로로 만든 전철 구간: 처음 받은 도착 정보에서 「같은 노선 · 다음 역 방면」 방향을 찾아 저장한다
+      if (t.match && !t.keys.length) { const k = L.routeKeys(raw, t.match); if (k.length) { t.keys = k; save(); } }
       $('mode').textContent = r.mode === 'real' ? '실제 정보' : '가상 정보'; $('mode').classList.toggle('real', r.mode === 'real');
       renderDirs(); tick();
     } catch (e) {
@@ -415,10 +444,13 @@ body.locked main>section:not(#passPanel),body.locked .tabs{display:none!importan
     const now = raw.map((r) => ({ ...r, etaSec: typeof r.etaSec === 'number' ? Math.max(0, r.etaSec - gone) : r.etaSec }));
     const walk = Number(t.walk) || 0;
     const rows = L.present(now, { walk, keys: t.keys });
-    // 키링 윗줄 16칸: 도착을 정했으면 '출발>도착'만, 아니면 출발 이름과 도보 시간을 둔다.
-    const dest = L.fit(t.dest || '', 6);
-    const title = dest ? L.fit(t.name, 15 - L.cols(dest)) + '>' + dest : t.name;
-    const frame = L.encodeFrame({ title, right: !dest && walk > 0 ? '도보' + walk + '분' : '', rows, nowSec: Date.now() / 1000, walk });
+    // 키링 윗줄 16칸: '출발>도착' + 오른쪽에 「늦어도 나갈 시각」(도착 시각 기준) 또는 도보 시간.
+    const leave = leaveBy(t);
+    const right = leave ? '~' + hm(leave) : !t.dest && walk > 0 ? '도보' + walk + '분' : '';
+    const budget = 16 - (right ? L.cols(right) + 1 : 0);
+    const dest = L.fit(t.dest || '', Math.min(6, budget - 3));
+    const title = dest ? L.fit(t.name, budget - L.cols(dest) - 1) + '>' + dest : t.name;
+    const frame = L.encodeFrame({ title, right, rows, nowSec: Date.now() / 1000, walk });
     frameState = L.decodeFrame(frame);
     renderNow(t, rows, walk);
     sendFrame(frame);
@@ -427,10 +459,42 @@ body.locked main>section:not(#passPanel),body.locked .tabs{display:none!importan
   const nameOf = (r) => r.name + (r.kind === 'B' ? '번' : '');
   const minOf = (r) => Math.ceil(r.sec / 60);
   const etaText = (r) => r.sec < 0 ? r.eta : r.sec <= 30 ? '곧 도착' : minOf(r) + '분 후';
+  const hm = (ms) => { const d = new Date(ms); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
+  // 도착 시각 기준이면 「늦어도 나갈 시각」. 경로 전체 시간 + 기다릴 여유 5분(제안값)을 뺀다.
+  const SPARE_MIN = 5;
+  function targetMs(t) {
+    if (t.timeMode !== 'arrive' || !/^\d{2}:\d{2}$/.test(t.target || '')) return 0;
+    const [h, m] = t.target.split(':').map(Number), d = new Date(); d.setHours(h, m, 0, 0);
+    if (d.getTime() < Date.now() - 30 * 60000) d.setDate(d.getDate() + 1);   // 이미 지난 시각이면 내일
+    return d.getTime();
+  }
+  function leaveBy(t) {
+    const tm = targetMs(t); if (!tm || !t.route) return 0;
+    return tm - (t.route.totalMin + SPARE_MIN) * 60000;
+  }
+  function renderPlan(t, rows, walk) {
+    const plan = $('nowPlan');
+    $('nowRoute').hidden = !t.route; if (t.route) $('nowRoute').textContent = '경로 · ' + t.route.text + ' · 환승 ' + t.route.transfers + '번 · 약 ' + t.route.totalMin + '분';
+    let text = '', warn = false;
+    const catchable = rows.find((r) => r.sec >= 0 && r.sec >= walk * 60);
+    if (t.timeMode === 'arrive') {
+      const lv = leaveBy(t);
+      if (!lv) text = '도착 시각 기준은 경로를 찾아 만든 구간에서만 계산돼요.';
+      else {
+        const left = Math.round((lv - Date.now()) / 60000);
+        text = t.target + ' 도착 · 늦어도 ' + hm(lv) + ' 출발' + (left < 0 ? ' (이미 지났어요)' : left <= 60 ? ' · ' + left + '분 남음' : '');
+        warn = left < 0;
+      }
+    } else if (catchable && t.route) {
+      text = nameOf(catchable) + ' 타면 ' + hm(Date.now() + catchable.sec * 1000 + t.route.rideMin * 60000) + ' 도착 예상';
+    }
+    plan.hidden = !text; plan.textContent = text; plan.classList.toggle('warn', warn);
+  }
   function renderNow(t, rows, walk) {
     $('nowEyebrow').textContent = 'NOW · ' + t.name + (t.dest ? ' → ' + t.dest : '') + (walk ? ' · 도보 ' + walk + '분' : '');
     $('stamp').textContent = fetchedAt ? new Date(fetchedAt).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }) + ' 기준' : '';
     const first = rows[0];
+    renderPlan(t, rows, walk);
     $('nowCover').hidden = !first; $('nextBox').hidden = rows.length < 2;
     if (!first) {
       $('nowTitle').textContent = fetchedAt ? '지금 오는 차가 없어요' : '도착 정보를 받는 중…';
@@ -549,21 +613,80 @@ body.locked main>section:not(#passPanel),body.locked .tabs{display:none!importan
   }
   const here = () => new Promise((ok, no) => navigator.geolocation ? navigator.geolocation.getCurrentPosition((p) => ok({ lon: p.coords.longitude, lat: p.coords.latitude }), no, { enableHighAccuracy: true, timeout: 10000 }) : no());
 
-  // ── 출발지 설정: ① 주소 → ② 가까운 타는 곳 → ③ 노선·도보 시간·도착 이름·저장
-  let near = [], nearFilter = 'all';
+  const errDetail = async (e) => (e && (e.detail || (e.message === 'quota' ? 'quota' : ''))) || '';
+  // ── 구간 만들기: ① 출발지 → ② 도착지 → ③ 경로 고르기(ODsay) → ④ 시간 기준·이름·저장
+  //    경로를 못 찾으면 ③에서 「출발지 근처 정류장에서 고르기」로 바로 고른다. 좌표는 이 단계에서만 쓰고 저장하지 않는다.
+  let near = [], nearFilter = 'all', draft = { from: null, to: null, routes: [] };
+  const DOTS = { from: 1, to: 2, route: 3, near: 3, save: 4 };
   function step(n) {
-    $('tripList').hidden = n > 0; $('setup').hidden = n === 0;
-    [1, 2, 3].forEach((i) => { $('st' + i).hidden = i !== n; $('dots').children[i - 1].className = i <= n ? 'on' : ''; });
+    $('tripList').hidden = !!n; $('setup').hidden = !n;
+    for (const k of Object.keys(DOTS)) $('st-' + k).hidden = k !== n;
+    [...$('dots').children].forEach((d, i) => { d.className = n && i < DOTS[n] ? 'on' : ''; });
     $('fromMsg').textContent = '';
-    if (n === 3) renderStep3();
-    if (n === 0) renderFavs();
+    if (n === 'to') $('fromPicked').replaceChildren('출발 · ', el('b', '', draft.from ? draft.from.name : ''));
+    if (n === 'save') renderSave();
+    if (!n) renderFavs();
+    window.scrollTo(0, 0);
   }
-  $('addTrip').onclick = () => step(1);
-  $('startSetup').onclick = () => { go('trip'); step(1); };
-  $('editTrip').onclick = () => step(3);
+  const newTrip = () => { draft = { from: null, to: null, routes: [] }; step('from'); };
+  $('addTrip').onclick = newTrip;
+  $('startSetup').onclick = () => { go('trip'); newTrip(); };
+  $('editTrip').onclick = () => step('save');
   $('setupClose').onclick = () => step(0);
-  document.querySelectorAll('[data-step]').forEach((b) => b.onclick = () => step(Number(b.dataset.step)));
+  document.querySelectorAll('[data-step]').forEach((b) => b.onclick = () => step(b.dataset.step));
+  const failFrom = (e) => { $('fromMsg').textContent = e && e.message === 'need_pass' ? '암호를 넣어 주세요.' : '찾지 못했어요. 다시 해 주세요.'; };
+  // 주소 → 짧은 이름(키링·구간 이름에 쓴다): '경기 수원시 장안구 화산로 263' → '화산로 263'
+  const shortPlace = (name) => { const w = String(name || '').trim().split(/\s+/); return w.length > 2 && /(시|군|구|도)$/.test(w[1] || '') ? w.slice(-2).join(' ') : w.join(' '); };
 
+  // ① 출발지
+  $('fromAddr').onclick = async () => { try { const p = await placeFromAddress($('fromMsg')); if (p) { draft.from = { ...p, name: shortPlace(p.name) }; step('to'); } } catch (e) { failFrom(e); } };
+  $('fromHere').onclick = async () => {
+    $('fromMsg').textContent = '위치를 확인하는 중…';
+    try { const p = await here(); draft.from = { ...p, name: '지금 위치' }; step('to'); }
+    catch { $('fromMsg').textContent = '위치를 받지 못했어요. 주소 찾기를 써 주세요.'; }
+  };
+  // ② 도착지 → ③ 경로 찾기
+  $('toAddr').onclick = async () => {
+    try { const p = await placeFromAddress($('fromMsg')); if (!p) return; draft.to = { ...p, name: shortPlace(p.name) }; step('route'); await findRoutes(); }
+    catch (e) { failFrom(e); }
+  };
+  const ROUTE_WHY = { too_close: '출발지와 도착지가 700m 안이라 걸어가는 편이 빨라요.', no_route: '대중교통 경로를 찾지 못했어요.', out_of_area: '길찾기 서비스 지역 밖이에요.' };
+  const PROVIDER_WHY = { odsay_key: 'ODsay 열쇠를 확인해 주세요. 서버용 키인지, 서버 IP 가 등록됐는지 봐야 해요.', key_not_registered: '열쇠가 아직 등록·승인되지 않았어요.', access_denied: '그 서비스의 활용 신청이 안 돼 있어요.', not_json_xml: '공공데이터포털이 오류(XML)를 돌려줬어요. 활용 신청 승인 여부를 확인해 주세요.', timeout: '응답이 너무 늦어요. 잠시 뒤 다시 해 주세요.', quota: '오늘 쓸 수 있는 횟수를 넘었어요.' };
+  async function findRoutes() {
+    $('routePicked').replaceChildren(el('b', '', draft.from.name), ' → ', el('b', '', draft.to.name));
+    $('routeList').replaceChildren(el('p', 'desc', '경로를 찾는 중…'));
+    try {
+      const r = await api('route?sx=' + draft.from.lon + '&sy=' + draft.from.lat + '&ex=' + draft.to.lon + '&ey=' + draft.to.lat);
+      draft.routes = r.routes;
+      $('routeEyebrow').textContent = 'ROUTE · 3 / 4 · ' + (r.mode === 'mock' ? '가상 경로' : '경로 ' + r.routes.length + '개');
+      if (!r.routes.length) { $('routeList').replaceChildren(el('p', 'desc', ROUTE_WHY[r.reason] || '경로를 찾지 못했어요.')); return; }
+      $('routeList').replaceChildren(...r.routes.map((x) => {
+        const b = el('button', 'route'), h = el('div', 'h'); b.type = 'button';
+        h.append(el('b', '', '약 ' + x.totalMin + '분'), el('span', '', '환승 ' + x.transfers + '번' + (x.fare ? ' · ' + x.fare.toLocaleString('ko-KR') + '원' : '')));
+        const f = x.first, firstName = f.type === 'subway' ? f.line + ' ' + f.station + '역' : (f.names || []).slice(0, 3).join('·') + '번 ' + x.from;
+        b.append(h, el('p', '', L.routeText(x)), el('small', '', '첫 차 · ' + firstName + ' · 타는 곳까지 도보 ' + x.firstWalkMin + '분'));
+        b.onclick = () => chooseRoute(x);
+        return b;
+      }));
+    } catch (e) {
+      const d = await errDetail(e);
+      $('routeList').replaceChildren(el('p', 'msg err', '경로를 받지 못했어요. ' + (PROVIDER_WHY[d] || '') + (d ? ' (사유: ' + d + ')' : '')));
+    }
+  }
+  function chooseRoute(x) {
+    const f = x.first;
+    setTrip({
+      type: f.type, station: f.station, stop: f.stop, name: f.type === 'subway' ? f.station : x.from, walk: x.firstWalkMin,
+      keys: f.type === 'subway' ? [] : [...(f.names || [])], match: f.type === 'subway' ? f : null,
+      dest: draft.to ? draft.to.name : '', origin: draft.from ? draft.from.name : '',
+      route: { totalMin: x.totalMin, rideMin: Math.max(0, x.totalMin - x.firstWalkMin), transfers: x.transfers, text: L.routeText(x), fare: x.fare },
+      timeMode: 'now', target: '',
+    });
+    step('save');
+  }
+
+  // ③-대안: 출발지 근처 정류장에서 직접 고르기
+  $('toNear').onclick = async () => { if (!draft.from) return step('from'); try { await showNear(draft.from); } catch (e) { failFrom(e); } };
   function renderNear() {
     const list = near.filter((x) => nearFilter === 'all' || x.type === nearFilter);
     const count = (k) => near.filter((x) => k === 'all' || x.type === k).length;
@@ -574,8 +697,8 @@ body.locked main>section:not(#passPanel),body.locked .tabs{display:none!importan
     }));
     $('nearList').replaceChildren(...list.map((x) => {
       const li = el('li'), b = el('button'), d = el('div'); b.type = 'button';
-      d.append(el('b', '', x.name), el('small', '', x.sub)); b.append(d, el('span', 'n', x.walk + '분'));
-      b.onclick = () => { setTrip(x.trip); step(3); };
+      d.append(el('b', '', x.name), el('small', '', x.sub)); b.append(d, el('span', 'n', '도보 ' + x.walk + '분'));
+      b.onclick = () => { setTrip({ ...x.trip, dest: draft.to ? draft.to.name : '', origin: draft.from ? draft.from.name : '', timeMode: 'now', target: '' }); step('save'); };
       li.append(b); return li;
     }));
     if (!list.length) $('nearList').append(el('li', 'desc', nearFilter === 'gbus' ? '가까운 경기 버스 정류장이 없어요 (도보 7분 이내).' : '가까운 타는 곳이 없어요.'));
@@ -584,35 +707,39 @@ body.locked main>section:not(#passPanel),body.locked .tabs{display:none!importan
     $('fromMsg').textContent = '가까운 역과 정류장을 찾는 중…';
     const r = await api('nearby?lon=' + place.lon + '&lat=' + place.lat);
     near = [
-      ...r.subway.map((s) => ({ type: 'subway', name: s.station + '역', sub: ['전철', ...s.lines].join(' · '), walk: s.walk, trip: { type: 'subway', station: s.station, name: s.station, walk: s.walk } })),
-      ...r.bus.map((s) => ({ type: 'gbus', name: s.name, sub: ['버스', s.no && '정류장 번호 ' + s.no].filter(Boolean).join(' · '), walk: s.walk, trip: { type: 'gbus', stop: s.id, name: s.name, walk: s.walk } })),
+      ...r.subway.map((s) => ({ type: 'subway', name: s.station + '역', sub: ['전철', ...s.lines].join(' · '), walk: s.walk, trip: { type: 'subway', station: s.station, name: s.station, walk: s.walk, keys: [] } })),
+      ...r.bus.map((s) => ({ type: 'gbus', name: s.name, sub: ['버스', s.no && '정류장 번호 ' + s.no].filter(Boolean).join(' · '), walk: s.walk, trip: { type: 'gbus', stop: s.id, name: s.name, walk: s.walk, keys: [] } })),
     ].sort((a, b) => a.walk - b.walk);
-    nearFilter = 'all'; step(2); renderNear();
-    if (r.mode.bus === 'error') $('fromMsg').textContent = '버스 정류장은 받지 못했어요.';
+    nearFilter = 'all'; step('near'); renderNear();
+    if (r.mode.bus === 'error') $('fromMsg').textContent = '버스 정류장은 받지 못했어요. ' + (PROVIDER_WHY[r.busError] || '') + (r.busError ? ' (사유: ' + r.busError + ')' : '');
   }
-  const failFrom = (e) => { $('fromMsg').textContent = e && e.message === 'need_pass' ? '암호를 넣어 주세요.' : '찾지 못했어요. 다시 해 주세요.'; };
-  $('fromAddr').onclick = async () => { try { const p = await placeFromAddress($('fromMsg')); if (p) await showNear(p); } catch (e) { failFrom(e); } };
-  $('fromHere').onclick = async () => {
-    $('fromMsg').textContent = '위치를 확인하는 중…';
-    try { await showNear(await here()); } catch (e) { $('fromMsg').textContent = e && e.message ? '찾지 못했어요. 다시 해 주세요.' : '위치를 받지 못했어요. 주소 찾기를 써 주세요.'; }
-  };
+
+  // ④ 시간 기준 · 노선 · 도보 · 이름
   function setTrip(t) {
-    store.trip = { keys: [], dest: '', ...t }; save();
+    store.trip = { keys: [], dest: '', timeMode: 'now', target: '', ...t }; save();
     raw = []; fetchedAt = 0; shownPos = [0, 0, 0];
     renderTrip(); tick(); pull();
   }
-  function renderTrip() { renderDirs(); renderFavs(); if (!$('st3').hidden) renderStep3(); }
-  function renderStep3() {
-    const t = trip(); if (!t) return step(1);
-    $('dirEyebrow').textContent = 'ROUTE · 3 / 3 · ' + t.name;
-    $('dirTitle').textContent = t.type === 'gbus' ? '어느 차를 볼까요?' : '어느 방향을 볼까요?';
-    $('dirDesc').textContent = t.type === 'gbus' ? '안 고르면 전체 노선이 보여요.' : '안 고르면 전체 방향이 보여요.';
+  function renderTrip() { renderDirs(); renderFavs(); if (!$('st-save').hidden) renderSave(); }
+  function renderSave() {
+    const t = trip(); if (!t) return step('from');
+    $('saveSummary').replaceChildren(el('b', '', (t.origin || t.name) + ' → ' + (t.dest || '도착지 없음')), el('br'),
+      t.route ? t.route.text + ' · 약 ' + t.route.totalMin + '분' : (t.type === 'subway' ? '전철 ' : '버스 ') + t.name + '에서 타기');
+    $('dirTitle').textContent = t.route ? '이 길로 저장할까요?' : '이 정류장으로 저장할까요?';
+    for (const b of $('timeMode').children) b.setAttribute('aria-pressed', String(b.dataset.mode === (t.timeMode || 'now')));
+    $('arriveBox').hidden = t.timeMode !== 'arrive'; if (t.target) $('arriveAt').value = t.target;
     $('walkVal').textContent = (Number(t.walk) || 0) + '분';
     $('dest').value = t.dest || '';
     const saved = store.favs.find((f) => sameTrip(f.trip, t));
     $('favName').value = saved ? saved.name : '';
     renderDirs();
   }
+  $('timeMode').onclick = (e) => {
+    const b = e.target.closest('button'); const t = trip(); if (!b || !t) return;
+    t.timeMode = b.dataset.mode; t.target = t.timeMode === 'arrive' ? $('arriveAt').value : ''; save(); renderSave(); tick();
+    if (t.timeMode === 'arrive' && !t.route) $('fromMsg').textContent = '도착 시각 기준은 경로를 찾아 만든 구간에서만 계산돼요.';
+  };
+  $('arriveAt').onchange = () => { const t = trip(); if (t && t.timeMode === 'arrive') { t.target = $('arriveAt').value; save(); tick(); } };
   function renderDirs() {
     const t = trip(); if (!t) { $('dirs').replaceChildren(); return; }
     const seen = new Map();
@@ -628,27 +755,16 @@ body.locked main>section:not(#passPanel),body.locked .tabs{display:none!importan
   }
   const setWalk = (d) => { const t = trip(); if (!t) return; t.walk = Math.max(0, Math.min(60, (Number(t.walk) || 0) + d)); save(); $('walkVal').textContent = t.walk + '분'; tick(); };
   $('walkMinus').onclick = () => setWalk(-1); $('walkPlus').onclick = () => setWalk(1);
-
-  // ── 도착 이름
-  const setDest = (name) => { $('dest').value = name; const t = trip(); if (t) { t.dest = name; save(); tick(); } };
-  $('dest').onchange = () => setDest($('dest').value.trim());
-  $('toAddr').onclick = async () => {
-    try {
-      const p = await placeFromAddress($('fromMsg')); if (!p) return;
-      const r = await api('nearby?lon=' + p.lon + '&lat=' + p.lat);
-      const names = [...r.subway.map((s) => s.station), ...r.bus.map((s) => s.name)].slice(0, 6);
-      $('destCands').replaceChildren(...names.map((n) => { const b = el('button', 'chipbtn', n); b.type = 'button'; b.onclick = () => { setDest(n); $('destCands').replaceChildren(); }; return b; }));
-      if (!names.length) $('fromMsg').textContent = '그 근처에서 역이나 정류장을 찾지 못했어요.';
-    } catch (e) { failFrom(e); }
-  };
+  $('dest').onchange = () => { const t = trip(); if (t) { t.dest = $('dest').value.trim(); save(); tick(); } };
 
   // ── 저장한 구간: 지금 보는 구간만 카드 바탕과 테두리로 강조한다
-  const tripKey = (t) => t && [t.type, t.station || t.stop, t.walk, t.dest || '', [...(t.keys || [])].sort().join(',')].join('|');
+  const tripKey = (t) => t && [t.type, t.station || t.stop, t.walk, t.dest || '', t.timeMode || 'now', t.target || '', t.route ? t.route.text : '', [...(t.keys || [])].sort().join(',')].join('|');
   const sameTrip = (a, b) => tripKey(a) === tripKey(b);
   $('favSave').onclick = () => {
-    const t = trip(); if (!t) return step(1);
+    const t = trip(); if (!t) return step('from');
     t.dest = $('dest').value.trim();
-    const name = $('favName').value.trim() || (t.dest ? t.name + '→' + t.dest : t.name);
+    if (t.timeMode === 'arrive') t.target = $('arriveAt').value;
+    const name = $('favName').value.trim() || (t.dest ? (t.origin || t.name) + '→' + t.dest : t.name);
     store.favs = [{ id: Date.now().toString(36), name, trip: { ...t, keys: [...t.keys] } }, ...store.favs.filter((f) => f.name !== name)].slice(0, 8);
     save(); tick(); step(0); go('now');
   };
@@ -673,7 +789,7 @@ body.locked main>section:not(#passPanel),body.locked .tabs{display:none!importan
         del.onclick = () => { store.favs = store.favs.filter((x) => x.id !== f.id); save(); renderFavs(); };
         acts.append(use, del);
       }
-      return tripCard(f.name, f.trip.name + (f.trip.dest ? ' → ' + f.trip.dest : ''), f.trip.keys, Number(f.trip.walk) || 0, on, acts);
+      return tripCard(f.name + (f.trip.timeMode === 'arrive' && f.trip.target ? ' · ' + f.trip.target + ' 도착' : ''), (f.trip.origin || f.trip.name) + (f.trip.dest ? ' → ' + f.trip.dest : ''), f.trip.keys, Number(f.trip.walk) || 0, on, acts);
     }));
     if (!store.favs.length) $('favs').append(el('p', 'desc', cur ? '지금 보는 구간이 아직 저장되지 않았어요. 아래에서 고친 뒤 저장해 주세요.' : '아직 저장한 구간이 없어요.'));
   }
@@ -691,7 +807,7 @@ body.locked main>section:not(#passPanel),body.locked .tabs{display:none!importan
     $('bandSub').textContent = alerts.on ? '출발할 때 한 번 · 앱을 꺼도 와요' : '아래 준비가 끝나면 켤 수 있어요';
     $('alertInfo').textContent = alerts.on
       ? `구간 ${alerts.max}개, 한 구간에 ${alerts.span}분까지 정할 수 있어요.`
-      : '필요한 준비: ' + [!r.store && '인터넷(Cloudflare)에 올리기', !r.telegram && '텔레그램 봇 열쇠와 대화방 번호 넣기', !r.locked && '암호(LIVE_PASSCODE) 정하기'].filter(Boolean).join(' · ');
+      : '필요한 준비: ' + [!r.store && '서버에 올리기', !r.telegram && '텔레그램 봇 열쇠와 대화방 번호 넣기', !r.locked && '암호(LIVE_PASSCODE) 정하기'].filter(Boolean).join(' · ');
     $('alertList').replaceChildren(...alerts.plans.map((p) => {
       const del = el('button', 'pick', '끄기'); del.type = 'button';
       del.onclick = () => saveAlerts(alerts.plans.filter((x) => x.id !== p.id), '알림을 껐어요.');

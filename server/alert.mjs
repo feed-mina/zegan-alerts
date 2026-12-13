@@ -17,12 +17,14 @@ export function cleanPlans(input) {
   const out = [];
   for (const p of input) {
     if (!p || typeof p !== 'object') return null;
-    const type = p.type === 'gbus' ? 'gbus' : p.type === 'subway' ? 'subway' : '';
-    const target = String(p.target ?? (type === 'gbus' ? p.stop : p.station) ?? '').trim();   // 저장해 둔 것은 target 으로 들어 있다
+    const type = ['gbus', 'sbus', 'subway'].includes(p.type) ? p.type : '';
+    const isBus = type === 'gbus' || type === 'sbus';
+    const target = String(p.target ?? (isBus ? p.stop : p.station) ?? '').trim();   // 저장해 둔 것은 target 으로 들어 있다
     const from = hhmm(p.from), to = hhmm(p.to);
     const days = Array.isArray(p.days) ? [...new Set(p.days.map(Number))].filter((d) => Number.isInteger(d) && d >= 0 && d <= 6).sort() : [];
-    const keys = Array.isArray(p.keys) ? p.keys.map((k) => L.clean(String(k)).slice(0, 30)).filter(Boolean).slice(0, 6) : [];
-    if (!type || !(type === 'gbus' ? validStop(target) : validStation(target))) return null;
+    // 방향 이름은 '노선|상하행' 모양이라 '|' 는 남긴다(지우면 전철 알림이 맞는 차를 못 찾는다).
+    const keys = Array.isArray(p.keys) ? p.keys.map((k) => String(k).replace(/[\r\n\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 30)).filter(Boolean).slice(0, 6) : [];
+    if (!type || !(isBus ? validStop(target) : validStation(target))) return null;
     if (!/^[a-z0-9]{1,12}$/.test(String(p.id || ''))) return null;
     if (!Number.isFinite(from) || !Number.isFinite(to) || to <= from || to - from > MAX_SPAN_MIN || !days.length) return null;
     out.push({ id: String(p.id), type, target, name: L.clean(String(p.name || target)).slice(0, 20), keys, walk: int(p.walk, 0, 60, 0), lead: int(p.lead, 0, 10, 1), days, from: p.from, to: p.to });
@@ -72,7 +74,7 @@ export async function runAlerts(env, store, nowMs, send = sendTelegram) {
   const keys = liveKeys(env);
   for (const plan of await loadPlans(store)) {
     if (!isActive(plan, nowMs)) continue;
-    if (!(plan.type === 'gbus' ? keys.gbus : keys.subway)) continue;      // 가상 정보로는 알리지 않는다
+    if (!keys[plan.type]) continue;      // 가상 정보로는 알리지 않는다
     done.checked++;
     try {
       const { rows } = await fetchArrivals(plan.type, plan.target, keys, nowMs);

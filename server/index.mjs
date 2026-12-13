@@ -7,7 +7,8 @@ import { networkInterfaces } from 'node:os';
 import '../shared/core.js';
 import { searchPlaces, transitRoutes } from './kakao.mjs';
 import { liveApi } from './live-api.mjs';
-import { alertApi } from './alert.mjs';
+import { alertApi, runAlerts } from './alert.mjs';
+import { fileStore } from './file-store.mjs';
 
 try { process.loadEnvFile?.(new URL('../.env', import.meta.url)); } catch { /* .env 가 없으면 가상 경로로 동작 */ }
 
@@ -16,6 +17,11 @@ const PORT = Number(process.env.PORT || 8787);
 const KAKAO = process.env.KAKAO_REST_API_KEY || '';
 const hub = new C.DeviceHub();
 const root = new URL('../', import.meta.url);
+// 알림 저장소: DATA_DIR(기본 ./data) 안의 파일. 호스팅어 같은 서버에서는 도커 볼륨으로 남긴다.
+const DATA_DIR = process.env.DATA_DIR || new URL('../data/', import.meta.url).pathname;
+const store = await fileStore(DATA_DIR.replace(/\/?$/, '/') + 'alerts.json');
+// 1분마다 「지금 출발」 텔레그램 알림을 살핀다(텔레그램 값과 암호가 없으면 아무것도 하지 않는다).
+setInterval(() => { runAlerts(process.env, store, Date.now()).catch(() => {}); }, 60_000).unref();
 
 async function page() {
   const [html, core] = await Promise.all([readFile(new URL('web/app.html', root), 'utf8'), readFile(new URL('shared/core.js', root), 'utf8')]);
@@ -36,7 +42,7 @@ const send = (res, code, body, type = 'application/json; charset=utf-8') => {
 };
 async function readJson(req) {
   let s = '';
-  for await (const c of req) { s += c; if (s.length > 4096) throw new Error('too_large'); }
+  for await (const c of req) { s += c; if (s.length > 8000) throw new Error('too_large'); }
   return s ? JSON.parse(s) : {};
 }
 // 키링(보드)은 JSON 대신 "이름=값" 줄로 받는다. 보드 쪽에 JSON 도구를 설치하지 않아도 된다.
@@ -48,10 +54,15 @@ const server = http.createServer(async (req, res) => {
   const session = String(req.headers['x-session'] || '').slice(0, 64);
   const txt = url.searchParams.get('fmt') === 'txt';
   try {
-    if (req.method === 'GET' && p === '/') return send(res, 200, await page(), 'text/html; charset=utf-8');
+    // LIVE_HOME=1 이면 첫 주소(/)에서 실시간 도착 화면을 낸다(서버에 올렸을 때).
+    if (req.method === 'GET' && p === '/') return send(res, 200, process.env.LIVE_HOME === '1' ? await livePage() : await page(), 'text/html; charset=utf-8');
     if (req.method === 'GET' && p === '/live') return send(res, 200, await livePage(), 'text/html; charset=utf-8');
-    // 알림은 Cloudflare 에 올렸을 때만 켜진다. PC 서버는 저장소가 없어 「꺼짐」이라고만 답한다.
-    if (p.startsWith('/api/live/alert')) { const r = await alertApi(req.method, p, null, process.env, null, String(req.headers['x-live-pass'] || '')); return send(res, r.status, r.body); }
+    if (p.startsWith('/api/live/alert')) {
+      let body = null;
+      if (req.method === 'PUT') { try { body = await readJson(req); } catch { return send(res, 400, { error: 'bad_json' }); } }
+      const r = await alertApi(req.method, p, body, process.env, store, String(req.headers['x-live-pass'] || ''));
+      return send(res, r.status, r.body);
+    }
     if (req.method === 'GET' && p.startsWith('/api/live/')) {
       const r = await liveApi(url, process.env, now, String(req.headers['x-live-pass'] || ''));
       return send(res, r.status, r.body);
@@ -108,8 +119,8 @@ const server = http.createServer(async (req, res) => {
     send(res, 404, { error: 'not_found' });
   } catch (e) {
     const code = e.code === 'quota' ? 'quota' : e.code === 'provider_error' ? 'provider_error' : 'bad_request';
-    console.error(`[${new Date().toISOString()}] ${req.method} ${p} → ${code}`);   // 주소·좌표는 적지 않는다
-    send(res, code === 'bad_request' ? 400 : 502, { error: code });
+    console.error(`[${new Date().toISOString()}] ${req.method} ${p} → ${code}${e.detail ? ' (' + e.detail + ')' : ''}`);   // 주소·좌표는 적지 않는다
+    send(res, code === 'bad_request' ? 400 : 502, { error: code, detail: e.detail || '' });
   }
 });
 

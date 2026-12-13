@@ -24,7 +24,7 @@ export default {
       const r = await liveApi(url, env, Date.now(), pass);
       return json(r.body, r.status);
     } catch (e) {
-      return json({ error: e.code === 'quota' ? 'quota' : 'provider_error' }, 502);   // 주소·좌표는 기록하지 않는다
+      return json({ error: e.code === 'quota' ? 'quota' : 'provider_error', detail: e.detail || '' }, 502);   // 주소·좌표는 기록하지 않는다
     }
   },
   // 1분마다(wrangler.toml 의 crons) 「지금 나가요」 알림을 살핀다.

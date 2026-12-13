@@ -68,6 +68,78 @@
     }).filter((r) => r.name && (Number.isFinite(r.away) || Number.isFinite(r.etaSec)));
   }
 
+  // 서울 버스 도착 정보(정류소 고유번호 arsId 기준) → 공통 줄. 첫째·둘째 차를 각각 한 줄로.
+  //   arrmsg 예: "3분12초후[2번째 전]", "곧 도착", "운행종료", "출발대기"
+  function parseArrmsg(msg) {
+    const m = clean(msg);
+    if (!m || /운행종료|출발대기|회차대기|정보 ?없음/.test(m)) return null;
+    if (/곧 ?도착/.test(m)) return { etaSec: 30, away: 0 };
+    const t = /(?:(\d+)분)?\s*(?:(\d+)초)?\s*후/.exec(m);
+    const n = /\[(\d+)번째 ?전\]/.exec(m);
+    const sec = t && (t[1] || t[2]) ? Number(t[1] || 0) * 60 + Number(t[2] || 0) : NaN;
+    const away = n ? Number(n[1]) : NaN;
+    return Number.isFinite(sec) || Number.isFinite(away) ? { etaSec: sec, away } : null;
+  }
+  function normalizeSbus(json) {
+    const out = [];
+    for (const b of list(json?.msgBody?.itemList)) {
+      const name = clean(b.rtNm);
+      if (!name) continue;
+      for (const msg of [b.arrmsg1, b.arrmsg2]) {
+        const a = parseArrmsg(msg);
+        if (a) out.push({ kind: 'B', key: name, name, line: clean(b.adirection), updn: '', toward: clean(b.adirection), etaSec: a.etaSec, away: a.away, seats: NaN, at: clean(b.stNm) });
+      }
+    }
+    return out;
+  }
+
+  // ODsay 지하철 노선 번호 → 서울 실시간 도착의 노선 이름(LINE 값과 같게). 확인하지 못한 번호는 이름으로 비교한다.
+  const ODSAY_LINE = { 1: '1호선', 2: '2호선', 3: '3호선', 4: '4호선', 5: '5호선', 6: '6호선', 7: '7호선', 8: '8호선', 9: '9호선',
+    101: '공항철도', 104: '경의중앙', 108: '경춘선', 109: '신분당', 112: '경강선', 113: '우이신설', 114: '서해선', 116: '수인분당', 117: '신림선' };
+  const lineKey = (s) => clean(s).replace(/^수도권\s*/, '').replace(/[.·\s]/g, '').replace(/선$/, '');
+  const sameLine = (a, b) => !!a && !!b && lineKey(a) === lineKey(b);
+
+  // ODsay 대중교통 길찾기 응답 → 경로 목록. 첫 번째로 타는 차(first)를 실시간 도착과 잇는 데 쓴다.
+  function normalizeOdsay(json) {
+    return list(json?.result?.path).map((p, i) => {
+      const info = p.info || {};
+      const subs = list(p.subPath);
+      const legs = subs.map((s) => {
+        const t = num(s.trafficType), lanes = list(s.lane);
+        const kind = t === 1 ? 'T' : t === 2 ? 'B' : 'W';
+        const names = kind === 'B' ? lanes.map((l) => clean(l.busNo)).filter(Boolean) : kind === 'T' ? lanes.map((l) => ODSAY_LINE[num(l.subwayCode)] || clean(l.name).replace(/^수도권\s*/, '')).filter(Boolean) : [];
+        return { kind, min: Math.max(0, Math.round(num(s.sectionTime) || 0)), from: clean(s.startName), to: clean(s.endName), names, stops: num(s.stationCount) || 0, raw: s };
+      }).filter((l) => l.kind !== 'W' || l.min > 0);
+      const ride = legs.find((l) => l.kind !== 'W');
+      if (!ride) return null;
+      const s = ride.raw;
+      const firstWalk = legs[0] && legs[0].kind === 'W' ? legs[0].min : 0;
+      const stations = list(s.passStopList?.stations);
+      const city = String(s.startStationCityCode ?? '');
+      let first;
+      if (ride.kind === 'T') first = { type: 'subway', station: stationName(ride.from + '역') || ride.from, line: ride.names[0] || '', next: clean(stations[1]?.stationName), way: clean(s.way) };
+      else if (city === '1000') first = { type: 'sbus', stop: String(s.startArsID ?? '').replace(/\D/g, ''), names: ride.names };
+      else first = { type: 'gbus', stop: String(s.startLocalStationID ?? '').replace(/\D/g, ''), names: ride.names };
+      const rides = legs.filter((l) => l.kind !== 'W');
+      return {
+        id: 'r' + i, totalMin: Math.round(num(info.totalTime) || legs.reduce((n, l) => n + l.min, 0)), fare: num(info.payment) || 0,
+        transfers: Math.max(0, rides.length - 1), walkM: num(info.totalWalk) || 0, firstWalkMin: firstWalk, from: ride.from, to: clean(info.lastEndStation) || rides[rides.length - 1].to,
+        legs: legs.map(({ raw, ...l }) => l), first,
+      };
+    }).filter((r) => r && r.first && (r.first.type === 'subway' ? r.first.station : r.first.stop));
+  }
+  // 경로 한 줄 요약: "도보 3분 → 7770 → 4호선 → 도보 2분"
+  const routeText = (r) => r.legs.map((l) => l.kind === 'W' ? '도보 ' + l.min + '분' : (l.kind === 'B' ? l.names.slice(0, 2).join('/') + (l.names.length > 2 ? ' 외' : '') : l.names[0] || '전철')).join(' → ');
+
+  // 전철 경로의 첫 차: 같은 노선이고 「다음 역 방면」인 열차의 방향 이름(key)을 찾는다. 못 찾으면 같은 노선 전부.
+  function routeKeys(rows, first) {
+    if (!first) return [];
+    if (first.type !== 'subway') return (first.names || []).slice();
+    const line = rows.filter((r) => sameLine(r.line, first.line));
+    const toward = first.next ? line.filter((r) => r.toward && r.toward.replace(/방면$/, '').trim() === first.next) : [];
+    return [...new Set((toward.length ? toward : line).map((r) => r.key))];
+  }
+
   // 공통 줄 → 키링에 그릴 줄. keys 가 있으면 고른 방향·노선만 남긴다.
   function present(rows, { walk = 0, keys = null, max = 3 } = {}) {
     const pick = keys && keys.length ? rows.filter((r) => keys.includes(r.key)) : rows;
@@ -143,10 +215,23 @@
       const away = etaSec <= 20 ? 0 : Math.max(1, Math.ceil(etaSec / 110));
       return { kind, key: kind === 'B' ? name : line + '|' + updn, name, line, updn, toward: kind === 'B' ? line : updn === '가상상행' ? '가상역 나 방면' : '가상역 가 방면', etaSec, away, seats, at: '' };
     };
-    return type === 'gbus'
+    return type === 'gbus' || type === 'sbus'
       ? [mk('B', '7770', '가상 종점', '', 420, 0, 11), mk('B', '88', '가상 종점', '', 660, 200, NaN), mk('B', 'M5107', '가상 종점', '', 900, 500, 23)]
       : [mk('T', '가상종점행', '가상선', '가상상행', 360, 0, NaN), mk('T', '가상기점행', '가상선', '가상하행', 480, 150, NaN), mk('T', '가상종점행', '가상선', '가상상행', 360, 180, NaN)];
   }
 
-  g.TransitLive = { LINE, cols, fit, clean, stationName, walkMin, normalizeSubway, normalizeGbus, present, encodeFrame, decodeFrame, retime, chunks, mockRows };
+  // 열쇠가 없을 때 쓰는 가상 경로. 가상 정류장 A(버스 7770·88)와 가상역 가(가상선)를 지난다.
+  function mockRoutes() {
+    return [
+      { id: 'r0', totalMin: 42, fare: 1500, transfers: 1, walkM: 520, firstWalkMin: 3, from: '가상 정류장 A', to: '가상 도착역',
+        legs: [{ kind: 'W', min: 3, from: '', to: '가상 정류장 A', names: [], stops: 0 }, { kind: 'B', min: 18, from: '가상 정류장 A', to: '가상역 가', names: ['7770', '88'], stops: 6 },
+          { kind: 'W', min: 2, from: '', to: '', names: [], stops: 0 }, { kind: 'T', min: 17, from: '가상역 가', to: '가상 도착역', names: ['가상선'], stops: 7 }, { kind: 'W', min: 2, from: '', to: '', names: [], stops: 0 }],
+        first: { type: 'gbus', stop: '900001', names: ['7770', '88'] } },
+      { id: 'r1', totalMin: 49, fare: 1400, transfers: 0, walkM: 900, firstWalkMin: 5, from: '가상역 가', to: '가상 도착역',
+        legs: [{ kind: 'W', min: 5, from: '', to: '가상역 가', names: [], stops: 0 }, { kind: 'T', min: 40, from: '가상역 가', to: '가상 도착역', names: ['가상선'], stops: 15 }, { kind: 'W', min: 4, from: '', to: '', names: [], stops: 0 }],
+        first: { type: 'subway', station: '가상역 가', line: '가상선', next: '가상역 나', way: '가상역 나' } },
+    ];
+  }
+
+  g.TransitLive = { LINE, cols, fit, clean, stationName, walkMin, normalizeSubway, normalizeGbus, normalizeSbus, parseArrmsg, normalizeOdsay, routeText, routeKeys, sameLine, present, encodeFrame, decodeFrame, retime, chunks, mockRows, mockRoutes };
 })(globalThis);

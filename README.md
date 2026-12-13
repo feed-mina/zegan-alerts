@@ -103,8 +103,46 @@ npx wrangler deploy
 **확인하지 못한 것**
 
 - `firmware/04_ble_live` 는 컴파일·실기 시험을 하지 못했다. 화면 핀(SCL=GPIO4, SDA=GPIO5)과 BOOT 단추(GPIO0)는 같은 모양 보드의 흔한 값이다.
+- ODsay 응답 항목 이름은 공식 문서대로 썼지만 실제 키로 불러 보지 못했다. 서울 버스 도착(`rtNm`, `arrmsg1`, `arrmsg2`, `adirection`)도 확인하지 못했다.
 - 경기 버스 응답의 항목 이름(`routeName`, `predictTime1`, `locationNo1`, `remainSeatCnt1`, `stationId`, `stationName`, `mobileNo`, `distance`)은 공식 문서로 확인하지 못했다. 실제 키로 한 번 불러 보고 다르면 `shared/live.js` 의 `normalizeGbus`, `server/live-api.mjs` 의 정류장 부분을 고친다.
 - 실제 키를 넣은 호출, Cloudflare 배포, 실제 폰의 블루투스 연결은 해 보지 못했다. 가상 정보와 가짜 응답으로만 테스트했다(`npm test`).
+
+## 출발지 → 도착지 길찾기 (ODsay)
+
+구간 만들기: ① 출발지(주소 또는 지금 위치) → ② 도착지(주소) → ③ 경로 고르기 → ④ 시간 기준·이름 저장.
+
+- 경로는 ODsay 대중교통 길찾기로 찾는다. 경로의 **첫 번째로 타는 차**를 실시간 도착과 잇는다.
+  - 전철: 같은 노선이고 「다음 역 방면」인 열차만 (서울 실시간 도착)
+  - 경기 버스: 첫 정류장 번호(ODsay `startLocalStationID`) + 노선 번호
+  - 서울 버스: 정류소 고유번호(ODsay `startArsID`) + 노선 번호 (`SEOUL_ARR_INFO_BY`)
+- 시간 기준: **지금 출발**(타면 몇 시 도착 예상) 또는 **도착 시각**(늦어도 몇 시에 나가야 하는지 = 도착 시각 − 경로 시간 − 여유 5분). 키링 윗줄 오른쪽에 `~08:12`처럼 뜬다.
+- 경로를 못 찾으면 ③에서 「출발지 근처 정류장에서 고르기」로 바로 고를 수 있다.
+- 열쇠가 없으면 가상 경로로 돈다. 걷는 시간은 직선거리 ÷ 분당 67m 어림값이다.
+- ODsay 키는 **서버 IP 를 등록한 서버용 키**여야 한다. Cloudflare 는 나가는 IP 가 바뀌어서 막힐 수 있어, 호스팅어 VPS 에 올리는 쪽을 쓴다.
+
+## 호스팅어(VPS)에 올리기
+
+IP 가 고정된 내 서버에서 돌린다. 알림 계획은 서버의 `data/alerts.json` 에 남고, 1분마다 텔레그램 알림을 살핀다.
+
+```bash
+# 1) VPS 에 접속해서 소스 받기
+git clone https://github.com/feed-mina/zegan-alerts.git && cd zegan-alerts
+cp .env.example .env && nano .env       # 열쇠·암호·텔레그램 값과 DOMAIN, TRAEFIK_* 를 채운다
+mkdir -p data && chown 1000:1000 data   # 컨테이너가 알림 파일을 쓸 수 있게
+
+# 2) 이미 돌고 있는 Traefik 의 이름 확인 (헤르메스 컨테이너의 설정을 보고 똑같이 적는다)
+docker network ls                                              # → TRAEFIK_NETWORK
+docker inspect $(docker ps -q --filter name=traefik) --format '{{json .Args}}'   # entrypoints·certresolver 이름
+
+# 3) 올리기 · 고친 뒤 다시 올리기
+docker compose up -d --build
+git pull && docker compose up -d --build
+docker compose logs -f --tail 50        # 오류 사유만 찍히고 주소·좌표·열쇠는 안 찍힌다
+```
+
+- ODsay 에 등록할 IP: VPS 에서 `curl -4 ifconfig.me`
+- 블루투스 연결은 https 에서만 되므로 Traefik 이 인증서를 붙인 주소(`https://DOMAIN`)로 연다.
+- Cloudflare 배포(`wrangler.toml`)는 그대로 두어도 되지만, 길찾기는 서버 IP 문제로 막힐 수 있다.
 
 ## 화면을 꺼도 쓰기 (안드로이드 앱 · 스스로 초 세기 · 텔레그램 알림)
 
@@ -155,6 +193,8 @@ shared/live.js      도착 정보 정리 · 키링에 보낼 글 만들기
 server/live-api.mjs 실시간 도착 API (PC 서버와 Cloudflare 가 같이 씀)
 worker/index.mjs    Cloudflare Workers 용 입구
 server/alert.mjs    '지금 출발' 텔레그램 알림(1분마다 살피기)
+server/file-store.mjs  알림 계획 파일 저장소(VPS 용, Cloudflare KV 대신)
+Dockerfile · docker-compose.yml  호스팅어 VPS 에 올리기
 app/native.js       안드로이드 앱에서만 쓰는 블루투스·알림 유지
 shared/core.js      시간 계산 · 가상 경로 · 키링 연결(웹과 서버가 같이 씀)
 server/index.mjs    웹과 API를 내는 서버

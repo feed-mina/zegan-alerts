@@ -3,3 +3,4 @@ dist/
 .env
 firmware/**/secrets.h
 android/
+data/
