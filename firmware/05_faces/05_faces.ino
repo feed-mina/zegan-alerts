@@ -1,15 +1,23 @@
 // 5단계 · 8가지 표정을 BOOT 단추로 넘겨 보기
-// 보드: 0.96인치 화면(128×64 점)이 붙은 ESP32 보드 · Arduino IDE 보드 종류 "ESP32 Dev Module"
+// 보드: Heltec WiFi Kit 32 V3 (0.96인치 화면 128×64 점) · Arduino IDE 보드 종류 "Heltec WiFi Kit 32(V3)"
+//       다른 0.96인치 ESP32 보드는 보드 종류 "ESP32 Dev Module"
 // 라이브러리: U8g2 · 와이파이와 블루투스는 쓰지 않는다.
-// BOOT 단추: 짧게 누르면 다음 표정, 1초쯤 길게 누르면 5초마다 저절로 넘기기를 켜고 끈다.
+// BOOT 단추(Heltec 은 PRG): 짧게 누르면 다음 표정, 1초쯤 길게 누르면 5초마다 저절로 넘기기를 켜고 끈다.
 // 순서: 자는 중 → 깨어남 → 웃음 → 두리번 → 놀람 → 서두름 → 놓침 → 하트 눈
 #include <U8g2lib.h>
 #include <Wire.h>
 
+#if CONFIG_IDF_TARGET_ESP32S3
+// Heltec WiFi Kit 32 V3: 화면 선이 정해져 있어 고칠 것이 없다. 36번을 LOW 로 해야 화면에 전기가 들어간다.
+const int SCREEN_POWER = 36;
+U8G2_SSD1306_128X64_NONAME_F_HW_I2C oled(U8G2_R0, 21, 18, 17);               // SDA=17 SCL=18 RESET=21
+#else
 // 00_check 에서 나온 SCREEN OK 줄에 맞는 한 줄만 남기고 나머지는 앞에 // 를 붙인다.
+const int SCREEN_POWER = -1;
 U8G2_SSD1306_128X64_NONAME_F_HW_I2C oled(U8G2_R0, U8X8_PIN_NONE, 4, 5);      // SDA=5 SCL=4 RESET=-1
 // U8G2_SSD1306_128X64_NONAME_F_HW_I2C oled(U8G2_R0, 16, 15, 4);             // SDA=4 SCL=15 RESET=16
 // U8G2_SSD1306_128X64_NONAME_F_HW_I2C oled(U8G2_R0, U8X8_PIN_NONE, 22, 21); // SDA=21 SCL=22 RESET=-1
+#endif
 
 const int BUTTON = 0;              // 보드의 BOOT 단추
 const int FACES = 8;
@@ -207,6 +215,11 @@ void readButton() {
 void setup() {
   Serial.begin(115200);
   pinMode(BUTTON, INPUT_PULLUP);
+  if (SCREEN_POWER >= 0) {
+    pinMode(SCREEN_POWER, OUTPUT);
+    digitalWrite(SCREEN_POWER, LOW);
+    delay(100);
+  }
   oled.begin();
   showFace(0);
 }

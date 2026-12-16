@@ -1,27 +1,44 @@
 // 6단계 · 단추를 누르면 얼굴, LED, 부저가 함께 반응하기
-// 보드: 0.96인치 화면(128×64 점)이 붙은 ESP32 보드 · Arduino IDE 보드 종류 "ESP32 Dev Module"
+// 보드: Heltec WiFi Kit 32 V3 (0.96인치 화면 128×64 점) · Arduino IDE 보드 종류 "Heltec WiFi Kit 32(V3)"
+//       다른 0.96인치 ESP32 보드는 보드 종류 "ESP32 Dev Module"
 // 라이브러리: U8g2 · 와이파이와 블루투스는 쓰지 않는다.
 //
-// 잇는 법 (USB 를 뽑고 잇는다. 5V 핀은 쓰지 않는다)
-//   누름 단추: 25번 ─ 단추 ─ GND
-//   LED      : 26번 ─ 저항 220~330Ω ─ LED 긴 다리, LED 짧은 다리 ─ GND
-//   부저     : 13번 ─ 저항 220~330Ω ─ 부저 + , 부저 - ─ GND
-// 부품을 아직 안 이었으면 보드의 BOOT 단추로 얼굴만 먼저 볼 수 있다.
+// 부품 없이도 된다: 보드의 PRG(다른 보드는 BOOT) 단추로 반응하고, Heltec 은 보드에 붙은 하얀 LED 도 함께 켜진다.
+//
+// 부품 잇는 법 (USB 를 뽑고 잇는다. 5V 핀은 쓰지 않는다)      Heltec V3   다른 보드
+//   누름 단추: 핀 ─ 단추 ─ GND                                   7번        25번
+//   LED      : 핀 ─ 저항 220~330Ω ─ LED 긴 다리, 짧은 다리 ─ GND   6번        26번
+//   부저     : 핀 ─ 저항 220~330Ω ─ 부저 + , 부저 - ─ GND          5번        13번
 //
 // 움직임: 자는 중 → 누르면 깨어나 하트 눈 → 웃음 → 놀람 순서로 반응 → 두리번 → 20초 동안 안 누르면 다시 잔다.
 //         2초 안에 5번 누르면 당황해서 땀을 흘린다.
 #include <U8g2lib.h>
 #include <Wire.h>
 
+#if CONFIG_IDF_TARGET_ESP32S3
+// Heltec WiFi Kit 32 V3: 화면 선이 정해져 있어 고칠 것이 없다. 36번을 LOW 로 해야 화면에 전기가 들어간다.
+const int SCREEN_POWER = 36;
+U8G2_SSD1306_128X64_NONAME_F_HW_I2C oled(U8G2_R0, 21, 18, 17);               // SDA=17 SCL=18 RESET=21
+#else
 // 00_check 에서 나온 SCREEN OK 줄에 맞는 한 줄만 남기고 나머지는 앞에 // 를 붙인다.
+const int SCREEN_POWER = -1;
 U8G2_SSD1306_128X64_NONAME_F_HW_I2C oled(U8G2_R0, U8X8_PIN_NONE, 4, 5);      // SDA=5 SCL=4 RESET=-1
 // U8G2_SSD1306_128X64_NONAME_F_HW_I2C oled(U8G2_R0, 16, 15, 4);             // SDA=4 SCL=15 RESET=16
 // U8G2_SSD1306_128X64_NONAME_F_HW_I2C oled(U8G2_R0, U8X8_PIN_NONE, 22, 21); // SDA=21 SCL=22 RESET=-1
+#endif
 
-const int BOOT_BUTTON = 0;         // 보드에 붙은 BOOT 단추
+const int BOOT_BUTTON = 0;         // 보드에 붙은 단추 (Heltec 은 PRG)
+#if CONFIG_IDF_TARGET_ESP32S3
+const int TOUCH_BUTTON = 7;        // 키트의 누름 단추
+const int LED_PIN = 6;
+const int BUZZER = 5;
+const int BOARD_LED = 35;          // Heltec 보드에 붙은 하얀 LED
+#else
 const int TOUCH_BUTTON = 25;       // 키트의 누름 단추
-const int LED = 26;
+const int LED_PIN = 26;
 const int BUZZER = 13;
+const int BOARD_LED = -1;
+#endif
 
 const unsigned long WAKE_MS = 900;       // 깨어나는 얼굴을 보여 주는 시간
 const unsigned long REACT_MS = 3500;     // 반응하는 얼굴을 보여 주는 시간
@@ -210,6 +227,11 @@ void playSound(int which) {
   else if (which == SLEEP) { beep(660, 120); beep(440, 200); }
 }
 
+void setLed(bool on) {
+  digitalWrite(LED_PIN, on ? HIGH : LOW);
+  if (BOARD_LED >= 0) digitalWrite(BOARD_LED, on ? HIGH : LOW);
+}
+
 bool ledOn(int which, unsigned long t) {
   if (which == LOVE) return t % 900 < 220;      // 하트가 커질 때 함께 켜진다
   if (which == SMILE) return true;
@@ -277,15 +299,21 @@ void setup() {
   Serial.begin(115200);
   pinMode(BOOT_BUTTON, INPUT_PULLUP);
   pinMode(TOUCH_BUTTON, INPUT_PULLUP);
-  pinMode(LED, OUTPUT);
+  pinMode(LED_PIN, OUTPUT);
+  if (BOARD_LED >= 0) pinMode(BOARD_LED, OUTPUT);
+  if (SCREEN_POWER >= 0) {
+    pinMode(SCREEN_POWER, OUTPUT);
+    digitalWrite(SCREEN_POWER, LOW);
+    delay(100);
+  }
   oled.begin();
 
   // 켜질 때 LED 와 부저를 한 번씩 시험한다
   Serial.println("TEST LED + BUZZER");
-  digitalWrite(LED, HIGH);
+  setLed(true);
   beep(880, 150);
   delay(600);
-  digitalWrite(LED, LOW);
+  setLed(false);
   showFace(SLEEP);
 }
 
@@ -295,7 +323,7 @@ void loop() {
   updateFace();
 
   unsigned long t = millis() - faceStart;
-  digitalWrite(LED, ledOn(face, t) ? HIGH : LOW);
+  setLed(ledOn(face, t));
   oled.clearBuffer();
   drawFace(face, t);
   oled.sendBuffer();
