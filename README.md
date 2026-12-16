@@ -107,6 +107,26 @@ npx wrangler deploy
 - 경기 버스 응답의 항목 이름(`routeName`, `predictTime1`, `locationNo1`, `remainSeatCnt1`, `stationId`, `stationName`, `mobileNo`, `distance`)은 공식 문서로 확인하지 못했다. 실제 키로 한 번 불러 보고 다르면 `shared/live.js` 의 `normalizeGbus`, `server/live-api.mjs` 의 정류장 부분을 고친다.
 - 실제 키를 넣은 호출, Cloudflare 배포, 실제 폰의 블루투스 연결은 해 보지 못했다. 가상 정보와 가짜 응답으로만 테스트했다(`npm test`).
 
+## 키링 얼굴 (0.96인치 화면 · 단추 · LED · 부저)
+
+Arduino IDE · 보드 종류 `ESP32 Dev Module` · 라이브러리 `U8g2`. 와이파이와 블루투스는 쓰지 않는다. 아래 순서로 하나씩 올린다.
+
+| 폴더 | 하는 일 | 됐는지 확인 |
+|---|---|---|
+| `firmware/00_check` | 칩 이름, 화면 선 번호, BOOT 단추를 시리얼 모니터(115200)에 보여 줌 | `HELLO chip=…` 과 `SCREEN OK …` 가 뜬다 |
+| `firmware/05_faces` | 표정 8가지. BOOT 짧게 = 다음, 1초 길게 = 저절로 넘기기 | 얼굴이 움직인다 |
+| `firmware/06_touch_face` | 단추를 누르면 얼굴 · LED · 부저가 함께 반응. 20초 안 누르면 잔다 | 누르면 깨어나 하트 눈이 되고 소리가 난다 |
+
+`06_touch_face` 잇는 법 (USB 를 뽑고 잇는다. 5V 핀은 쓰지 않는다)
+
+| 부품 | 잇는 곳 |
+|---|---|
+| 누름 단추 | 25번 ─ 단추 ─ GND |
+| LED | 26번 ─ 저항 220~330Ω ─ 긴 다리, 짧은 다리 ─ GND |
+| 부저 | 13번 ─ 저항 220~330Ω ─ +, − ─ GND |
+
+실제 보드에서는 아직 시험하지 못했다. 컴파일, 표정 그림, 반응 순서만 PC에서 확인했다.
+
 ## 출발지 → 도착지 길찾기 (ODsay)
 
 구간 만들기: ① 출발지(주소 또는 지금 위치) → ② 도착지(주소) → ③ 경로 고르기 → ④ 시간 기준·이름 저장.
@@ -203,7 +223,7 @@ shared/core.js      시간 계산 · 가상 경로 · 키링 연결(웹과 서�
 server/index.mjs    웹과 API를 내는 서버
 server/kakao.mjs    카카오맵 호출
 scripts/smoke.mjs   키 점검
-firmware/           보드용 코드 4단계
+firmware/           보드용 코드
 test/               계산·연결 테스트 (npm test)
 ```
 
