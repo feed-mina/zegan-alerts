@@ -5,13 +5,17 @@
 //
 // 움직임: 자는 중 → 누르면 깨어나 시계(8초) → 하트 눈 · 웃음 · 놀람 중 하나 → 두리번 → 20초 동안 안 누르면 다시 잔다.
 //         시계가 떠 있을 때 누르면 바로 얼굴로 넘어간다. 2초 안에 5번 누르면 당황한다.
-// 시각: 켜질 때 와이파이로 한 번 받고 와이파이를 끈다(전기 아끼기). 그다음은 보드가 스스로 세고 6시간마다 다시 맞춘다.
+// 배터리 아끼기: 자는 얼굴이 10초 이어지면 화면을 끄고 깊이 잔다. PRG(또는 키트 단추)를 누르면 깨어나 시계를 보여 준다.
+//               책상에 꽂아 두고 얼굴을 계속 보려면 BATTERY_SAVE 를 false 로 바꾼다.
+// 시각: 와이파이로 받고 바로 와이파이를 끈다. 깊이 자는 동안에도 보드가 시각을 세고, 깨어났을 때 1시간이 지났으면 다시 맞춘다.
 // 부품 잇는 법은 06_touch_face 와 같다. 부품 없이 PRG(BOOT) 단추만으로도 된다.
 #include <U8g2lib.h>
 #include <Wire.h>
 #include <WiFi.h>
 #include <time.h>
 #include "esp_sntp.h"
+#include "esp_sleep.h"
+#include "driver/rtc_io.h"
 
 // ===== 와이파이: 여기 두 줄만 고친다 =====
 // 2.4GHz 이름을 쓴다(이름이 5G 로 끝나면 안 된다). 비밀번호를 적은 파일은 깃허브에 올리지 않는다.
@@ -53,6 +57,8 @@ const unsigned long WAKE_MS = 900;       // 깨어나는 얼굴을 보여 주는
 const unsigned long CLOCK_MS = 8000;     // 시계를 보여 주는 시간
 const unsigned long REACT_MS = 3500;     // 반응하는 얼굴을 보여 주는 시간
 const unsigned long SLEEP_MS = 20000;    // 이만큼 안 누르면 잔다
+const bool BATTERY_SAVE = true;          // 배터리 아끼기. false 면 화면을 끄지 않는다
+const unsigned long POWER_OFF_MS = 10000;   // 자는 얼굴을 이만큼 보여 준 뒤 화면을 끈다
 
 // drawFace 의 표정 번호. CLOCK 은 얼굴 대신 시계를 그린다
 const int SLEEP = 0, AWAKE = 1, SMILE = 2, LOOK = 3, WOW = 4, HURRY = 5, LOVE = 7, CLOCK = 8;
@@ -62,7 +68,7 @@ const int REACTIONS[] = {LOVE, SMILE, WOW};
 int face = SLEEP;
 unsigned long faceStart = 0;       // 이 화면이 시작된 때
 unsigned long lastTouch = 0;       // 마지막으로 누른 때
-int reactionNo = 0;
+RTC_DATA_ATTR int reactionNo = 0;  // RTC_DATA_ATTR: 깊이 자도 잊지 않는 값
 int quickCount = 0;                // 빠르게 이어서 누른 횟수
 unsigned long quickStart = 0;
 
@@ -226,7 +232,8 @@ void drawFace(int which, unsigned long t) {
 // ===== 시각 =====
 const unsigned long WIFI_WAIT_MS = 30000;              // 한 번에 기다리는 시간
 const unsigned long RETRY_MS = 5UL * 60 * 1000;        // 못 받으면 5분 뒤 다시
-const unsigned long RESYNC_MS = 6UL * 60 * 60 * 1000;  // 받았으면 6시간 뒤 다시 맞추기
+const unsigned long RESYNC_MS = 60UL * 60 * 1000;      // 받았으면 1시간 뒤 다시 맞추기
+RTC_DATA_ATTR time_t lastTry = 0;  // 마지막으로 시각을 받으려고 한 때
 bool wifiTrying = false;
 bool wifiFailed = false;
 unsigned long wifiStart = 0;
@@ -265,13 +272,25 @@ void updateWifi() {
     stopWifi();
     wifiFailed = false;
     wifiWait = RESYNC_MS;
+    lastTry = time(nullptr);
     Serial.println("TIME OK");
   } else if (passed > WIFI_WAIT_MS) {
     Serial.printf("TIME FAILED (wifi status %d)\n", (int)WiFi.status());
     stopWifi();
     wifiFailed = true;
     wifiWait = RETRY_MS;
+    if (timeReady()) lastTry = time(nullptr);   // 집 밖에서 누를 때마다 와이파이를 찾느라 배터리를 쓰지 않게
   }
+}
+
+// 켜지거나 깨어났을 때, 시각을 지금 받을지 나중에 받을지 정한다
+void planWifi() {
+  wifiStart = millis();
+  wifiWait = 0;
+  if (!timeReady() || lastTry == 0) return;
+  long passed = (long)(time(nullptr) - lastTry);
+  long hour = (long)(RESYNC_MS / 1000);
+  if (passed >= 0 && passed < hour) wifiWait = (unsigned long)(hour - passed) * 1000;
 }
 
 void drawCenter(int y, const char *text) { oled.drawStr((128 - oled.getStrWidth(text)) / 2, y, text); }
@@ -373,12 +392,48 @@ struct Button {
     changedAt = millis();
     return down;
   }
+  void begin() { down = digitalRead(pin) == LOW; changedAt = millis(); }   // 누른 채 켜졌으면 새로 누른 것으로 세지 않는다
 };
 Button boot = {BOOT_BUTTON, false, 0};
 Button touch = {TOUCH_BUTTON, false, 0};
 
+// ===== 배터리 아끼기 =====
+// 화면을 끄고 깊이 잔다. 단추를 누르면 setup() 부터 다시 시작한다.
+void powerOff() {
+  Serial.println("POWER OFF");
+  Serial.flush();
+  setLed(false);
+  oled.setPowerSave(1);
+  if (SCREEN_POWER >= 0) digitalWrite(SCREEN_POWER, HIGH);   // 화면 전기도 끊는다
+  esp_sleep_pd_config(ESP_PD_DOMAIN_RTC_PERIPH, ESP_PD_OPTION_ON);   // 자는 동안 단추 자리를 높음으로 잡아 둔다
+  rtc_gpio_pulldown_dis((gpio_num_t)BOOT_BUTTON);
+  rtc_gpio_pullup_en((gpio_num_t)BOOT_BUTTON);
+#if CONFIG_IDF_TARGET_ESP32S3
+  rtc_gpio_pulldown_dis((gpio_num_t)TOUCH_BUTTON);
+  rtc_gpio_pullup_en((gpio_num_t)TOUCH_BUTTON);
+  esp_sleep_enable_ext1_wakeup((1ULL << BOOT_BUTTON) | (1ULL << TOUCH_BUTTON), ESP_EXT1_WAKEUP_ANY_LOW);
+#else
+  esp_sleep_enable_ext0_wakeup((gpio_num_t)BOOT_BUTTON, 0);   // 다른 보드는 BOOT 단추로만 깨운다
+#endif
+  esp_deep_sleep_start();
+}
+
+void updatePower() {
+  if (!BATTERY_SAVE || face != SLEEP || wifiTrying) return;   // 시각을 받는 중이면 기다린다
+  if (millis() - faceStart < POWER_OFF_MS) return;
+  if (boot.down || touch.down) return;
+  powerOff();
+}
+
 void setup() {
+  setCpuFrequencyMhz(80);                  // 얼굴과 시계에는 이 빠르기로 충분하다
   Serial.begin(115200);
+  esp_sleep_wakeup_cause_t cause = esp_sleep_get_wakeup_cause();
+  bool woke = cause == ESP_SLEEP_WAKEUP_EXT0 || cause == ESP_SLEEP_WAKEUP_EXT1;
+  rtc_gpio_deinit((gpio_num_t)BOOT_BUTTON);   // 자는 동안 쓰던 단추 자리를 보통 자리로 되돌린다
+  rtc_gpio_deinit((gpio_num_t)TOUCH_BUTTON);
+  setenv("TZ", "KST-9", 1);                // 한국 시각. 깨어날 때마다 다시 알려 준다
+  tzset();
   pinMode(BOOT_BUTTON, INPUT_PULLUP);
   pinMode(TOUCH_BUTTON, INPUT_PULLUP);
   pinMode(LED_PIN, OUTPUT);
@@ -390,12 +445,18 @@ void setup() {
   }
   oled.begin();
 
-  // 켜질 때 LED 와 부저를 한 번씩 시험한다
-  setLed(true);
-  beep(880, 150);
-  delay(600);
-  setLed(false);
-  showFace(SLEEP);
+  boot.begin();
+  touch.begin();
+  planWifi();
+  if (woke) {
+    touched("WAKE");                       // 단추로 깨어났으면 바로 눈을 뜨고 시계로 간다
+  } else {
+    setLed(true);                          // 전기를 처음 넣었을 때만 LED 와 부저를 시험한다
+    beep(880, 150);
+    delay(600);
+    setLed(false);
+    showFace(SLEEP);
+  }
 }
 
 void loop() {
@@ -403,6 +464,7 @@ void loop() {
   if (touch.pressed()) touched("BUTTON");
   updateWifi();
   updateFace();
+  updatePower();
 
   unsigned long t = millis() - faceStart;
   setLed(ledOn(face, t));
