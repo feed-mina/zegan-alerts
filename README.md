@@ -109,13 +109,14 @@ npx wrangler deploy
 
 ## 키링 얼굴 (0.96인치 화면 · 단추 · LED · 부저)
 
-Arduino IDE · 보드 종류 `Heltec WiFi Kit 32(V3)` · 라이브러리 `U8g2`. 다른 0.96인치 ESP32 보드는 `ESP32 Dev Module` 을 고른다. 와이파이와 블루투스는 쓰지 않는다. 아래 순서로 하나씩 올린다.
+Arduino IDE · 보드 종류 `Heltec WiFi Kit 32(V3)` · 라이브러리 `U8g2`. 다른 0.96인치 ESP32 보드는 `ESP32 Dev Module` 을 고른다. `07_face_clock` 만 시각을 받으려고 와이파이(2.4GHz)를 잠깐 쓴다. 아래 순서로 하나씩 올린다.
 
 | 폴더 | 하는 일 | 됐는지 확인 |
 |---|---|---|
 | `firmware/00_check` | 칩 이름, 화면 선 번호, 보드 단추(Heltec 은 PRG)를 시리얼 모니터(115200)에 보여 줌 | `HELLO chip=…` 과 `SCREEN OK …` 가 뜬다 |
 | `firmware/05_faces` | 표정 8가지. PRG(BOOT) 짧게 = 다음, 1초 길게 = 저절로 넘기기 | 얼굴이 움직인다 |
 | `firmware/06_touch_face` | 단추를 누르면 얼굴 · LED · 부저가 함께 반응. 부품 없이 PRG 단추와 보드의 하얀 LED 로도 된다. 20초 안 누르면 잔다 | 누르면 깨어나 하트 눈이 되고 소리가 난다 |
+| `firmware/07_face_clock` | 평소에는 얼굴, 누르면 시계(8초) 뒤 다시 얼굴. 시각은 와이파이로 받고 바로 끈다. `secrets.example.h` 를 `secrets.h` 로 복사해 와이파이를 적는다 | 누르면 폰과 같은 시각이 뜬다 |
 
 `06_touch_face` 잇는 법 (USB 를 뽑고 잇는다. 5V 핀은 쓰지 않는다)
 
@@ -125,7 +126,7 @@ Arduino IDE · 보드 종류 `Heltec WiFi Kit 32(V3)` · 라이브러리 `U8g2`.
 | LED | 핀 ─ 저항 220~330Ω ─ 긴 다리, 짧은 다리 ─ GND | 6번 | 26번 |
 | 부저 | 핀 ─ 저항 220~330Ω ─ +, − ─ GND | 5번 | 13번 |
 
-2026-12-16 Heltec WiFi Kit 32 V3 실물에 `06_touch_face` 를 올려 동작을 확인했다(보드의 PRG 단추와 하얀 LED). 키트 단추 · LED · 부저를 이은 상태와 다른 보드에서는 아직 시험하지 못했다.
+2026-12-16 Heltec WiFi Kit 32 V3 실물에 `06_touch_face` 를 올려 동작을 확인했다(보드의 PRG 단추와 하얀 LED). 키트 단추 · LED · 부저를 이은 상태와 다른 보드에서는 아직 시험하지 못했다. `07_face_clock` 은 컴파일과 누르는 순서만 PC에서 확인했다.
 
 ## 출발지 → 도착지 길찾기 (ODsay)
 
