@@ -9,6 +9,7 @@ import '../shared/core.js';
 import { searchPlaces, transitRoutes } from './kakao.mjs';
 import { liveApi } from './live-api.mjs';
 import { alertApi, runAlerts } from './alert.mjs';
+import { musicApi, musicMemory } from './music.mjs';
 import { fileStore } from './file-store.mjs';
 
 try { process.loadEnvFile?.(new URL('../.env', import.meta.url)); } catch { /* .env 가 없으면 가상 경로로 동작 */ }
@@ -17,6 +18,7 @@ const C = globalThis.TransitCore;
 const PORT = Number(process.env.PORT || 8787);
 const KAKAO = process.env.KAKAO_REST_API_KEY || '';
 const hub = new C.DeviceHub();
+const music = musicMemory();   // K10 펫 가사 화면용 "지금 노래". 메모리에만 둔다.
 const root = new URL('../', import.meta.url);
 // 알림 저장소: DATA_DIR(기본 ./data) 안의 파일. 호스팅어 같은 서버에서는 도커 볼륨으로 남긴다.
 const DATA_DIR = process.env.DATA_DIR || fileURLToPath(new URL('../data/', import.meta.url));
@@ -47,6 +49,13 @@ async function readJson(req) {
   for await (const c of req) { s += c; if (s.length > 8000) throw new Error('too_large'); }
   return s ? JSON.parse(s) : {};
 }
+// 녹음 파일처럼 글자가 아닌 것을 통째로 읽는다. max 바이트를 넘으면 끊는다.
+async function readBytes(req, max) {
+  const parts = [];
+  let n = 0;
+  for await (const c of req) { n += c.length; if (n > max) throw new Error('too_large'); parts.push(c); }
+  return new Uint8Array(Buffer.concat(parts));
+}
 // 키링(보드)은 JSON 대신 "이름=값" 줄로 받는다. 보드 쪽에 JSON 도구를 설치하지 않아도 된다.
 const asText = (o) => Object.entries(o).map(([k, v]) => `${k}=${v}`).join('\n') + '\n';
 
@@ -69,6 +78,14 @@ const server = http.createServer(async (req, res) => {
     }
     if (req.method === 'GET' && p.startsWith('/api/live/')) {
       const r = await liveApi(url, process.env, now, String(req.headers['x-live-pass'] || ''));
+      return send(res, r.status, r.body);
+    }
+    // K10 펫(재간이)의 가사 화면: 지금 노래 알리기·받기, 녹음으로 노래 맞히기
+    if (p.startsWith('/api/pet/')) {
+      let body = null;
+      if (req.method === 'POST' && p === '/api/pet/recognize') { try { body = await readBytes(req, 3_000_000); } catch { return send(res, 413, { error: 'too_large' }); } }
+      else if (req.method === 'POST') { try { body = await readJson(req); } catch { return send(res, 400, { error: 'bad_json' }); } }
+      const r = await musicApi(req.method, p, url.searchParams, body, process.env, String(req.headers['x-live-pass'] || ''), music, now);
       return send(res, r.status, r.body);
     }
     if (req.method === 'GET' && p === '/api/health') return send(res, 200, { ok: true, mode: KAKAO ? 'kakao' : 'mock' });

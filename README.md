@@ -187,6 +187,30 @@ npx wrangler deploy                          # 알림 계획을 둘 작은 저�
 - 스스로 초 세기를 넣은 보드 코드의 컴파일·실기.
 - 실제 텔레그램 보내기, Cloudflare 의 1분 실행과 저장소 자동 만들기(wrangler 4.45 이상의 베타 기능). 안 만들어지면 `npx wrangler kv namespace create ALERTS` 로 만들고 나온 id 를 `wrangler.toml` 에 더한다.
 
+## K10 펫 가사 화면 (zegan-pat 과 함께)
+
+재간이(K10 펫) 가사 화면이 이 서버에서 "지금 노래"와 가사를 받아 간다. 암호(`LIVE_PASSCODE`)를 정했으면 `x-live-pass` 머리말이 같아야 한다.
+
+| 주소 | 누가 부르나 | 하는 일 |
+|---|---|---|
+| `POST /api/pet/now` | 폰 앱(아직 없음) 또는 시험용 PC | 지금 트는 곡을 알린다 `{ title, artist, album, durationSec, posMs, playing }`. 곡 이름이 비면 "노래 없음" |
+| `GET /api/pet/music?have=<곡 id>` | 재간이 | 지금 노래와 가사 `{ id, title, artist, kind, posMs, playing, lines }`. `kind` 는 `sync`(박자 가사) · `plain`(글 가사) · `none` |
+| `POST /api/pet/recognize` | 재간이 | 녹음 파일을 보내면 곡을 맞혀 가사와 함께 돌려준다. `.env` 에 `AUDD_API_TOKEN` 이 있어야 한다 (없으면 503) |
+
+PC에서 시험하기 (폰 앱이 없어도 재간이에 가사가 뜨는지 본다):
+
+```bash
+curl -X POST https://내주소/api/pet/now -H 'content-type: application/json' -H 'x-live-pass: 암호' \
+  -d '{"title":"곡 이름","artist":"가수","durationSec":200,"posMs":0,"playing":true}'
+curl https://내주소/api/pet/music -H 'x-live-pass: 암호'
+```
+
+- 가사는 공개 가사 창고 LRCLIB(lrclib.net)에서 찾는다. 열쇠가 필요 없다. 같은 곡은 메모리에 두고 다시 묻지 않는다.
+- 노래 맞히기는 AudD(audd.io)를 쓴다. 가입하면 300번 무료다. 열쇠는 `.env` 의 `AUDD_API_TOKEN` 에만 적는다.
+- 곡 이름·가사·녹음은 메모리에만 두고 로그나 파일에 남기지 않는다. 서버를 다시 켜면 "지금 노래"는 비워진다.
+- 폰에서 유튜브 뮤직 곡을 읽어 `/api/pet/now` 로 보내는 안드로이드 앱 부분은 아직 없다.
+- 실제 LRCLIB·AudD 를 불러 본 적은 없다. 주고받는 모양은 공식 설명을 읽고 맞췄고, 흉내 낸 응답으로만 시험했다.
+
 ## 구성
 
 ```
