@@ -214,7 +214,7 @@ npx wrangler deploy                          # 알림 계획을 둘 작은 저�
 
 | 주소 | 누가 부르나 | 하는 일 |
 |---|---|---|
-| `POST /api/pet/now` | 폰 앱(아직 없음) 또는 시험용 PC | 지금 트는 곡을 알린다 `{ title, artist, album, durationSec, posMs, playing }`. 곡 이름이 비면 "노래 없음" |
+| `POST /api/pet/now` | 안드로이드 앱(유튜브 뮤직) 또는 시험용 PC | 지금 트는 곡을 알린다 `{ title, artist, album, durationSec, posMs, playing }`. 곡 이름이 비면 "노래 없음" |
 | `GET /api/pet/music?have=<곡 id>` | 재간이 | 지금 노래와 가사 `{ id, title, artist, kind, posMs, playing, lines }`. `kind` 는 `sync`(박자 가사) · `plain`(글 가사) · `none` |
 | `POST /api/pet/recognize` | 재간이 | 녹음 파일을 보내면 곡을 맞혀 가사와 함께 돌려준다. `.env` 에 `AUDD_API_TOKEN` 이 있어야 한다 (없으면 503) |
 
@@ -229,8 +229,25 @@ curl https://내주소/api/pet/music -H 'x-live-pass: 암호'
 - 가사는 공개 가사 창고 LRCLIB(lrclib.net)에서 찾는다. 열쇠가 필요 없다. 같은 곡은 메모리에 두고 다시 묻지 않는다.
 - 노래 맞히기는 AudD(audd.io)를 쓴다. 가입하면 300번 무료다. 열쇠는 `.env` 의 `AUDD_API_TOKEN` 에만 적는다.
 - 곡 이름·가사·녹음은 메모리에만 두고 로그나 파일에 남기지 않는다. 서버를 다시 켜면 "지금 노래"는 비워진다.
-- 폰에서 유튜브 뮤직 곡을 읽어 `/api/pet/now` 로 보내는 안드로이드 앱 부분은 아직 없다.
 - 실제 LRCLIB·AudD 를 불러 본 적은 없다. 주고받는 모양은 공식 설명을 읽고 맞췄고, 흉내 낸 응답으로만 시험했다.
+
+### 유튜브 뮤직 → 재간이 (안드로이드 앱)
+
+유튜브 뮤직에는 지금 트는 곡을 밖으로 알려 주는 공식 방법이 없다. 그래서 안드로이드의 **알림 접근** 권한으로 "지금 재생 중" 정보(곡 이름·가수·앨범·길이·재생 위치)를 읽어 `/api/pet/now` 로 보낸다. 재간이는 지금처럼 서버에서 가사를 받아 간다.
+
+```
+유튜브 뮤직 ─(알림 접근)─▶ Zegan 앱 ─https─▶ 서버 /api/pet/now ◀─ 재간이 /api/pet/music
+```
+
+- 부품: `app/java/ZeganMusicListener.java`(읽고 보내기), `app/java/ZeganMusicPlugin.java`(화면과 잇는 다리). `npm run app:setup` 이 `android/` 에 넣고 등록한다.
+- 화면: 「키링」 칸 아래 「재간이에게 노래 알려주기」. 알림 접근 허용 → 「켜기」. 앱에서만 보인다.
+- 보내는 때: 곡이 바뀔 때, 멈춤·다시 재생, 넘겨 들을 때(3초 넘게 차이), 재생 중 2분마다. 유튜브 뮤직이 꺼지거나 기능을 끄면 "노래 없음"을 보낸다.
+- 앱을 서버 주소(`KRT_API_URL`)로 만들 때 재간이의 `ZEGAN_URL` 과 **같은 주소**여야 한다. Cloudflare 주소에는 `/api/pet/*` 이 없다.
+- 접속 암호는 화면에 넣은 `LIVE_PASSCODE` 를 앱 전용 저장소에 두고 `x-live-pass` 로 보낸다. 곡 이름은 로그에 찍지 않는다.
+- Android Studio 없이 만들기: Actions → **안드로이드 앱 만들기** → Run workflow → 끝나면 Artifacts 의 `zegan-apk` 를 받는다.
+- 아이폰은 안 된다(다른 앱의 재생 정보를 읽을 길이 없다). 제조사 배터리 절약이 앱을 멈추면 보내기도 멈춘다.
+- 안드로이드 13 이상에서 파일로 설치한 앱은 알림 접근이 회색으로 막힐 수 있다: 설정 → 애플리케이션 → Zegan → 오른쪽 위 ⋮ → 「제한된 설정 허용」.
+- 실제 폰·실제 유튜브 뮤직으로는 돌려 보지 못했다. 안드로이드 부품을 흉내 낸 자바 시험(보내는 때 15가지)과 화면 시험으로만 확인했다. 광고가 나올 때 무엇이 읽히는지도 모른다.
 
 ## 구성
 
@@ -243,7 +260,8 @@ worker/index.mjs    Cloudflare Workers 용 입구
 server/alert.mjs    '지금 출발' 텔레그램 알림(1분마다 살피기)
 server/file-store.mjs  알림 계획 파일 저장소(VPS 용, Cloudflare KV 대신)
 Dockerfile · docker-compose.yml  호스팅어 VPS 에 올리기
-app/native.js       안드로이드 앱에서만 쓰는 블루투스·알림 유지
+app/native.js       안드로이드 앱에서만 쓰는 블루투스·알림 유지·유튜브 뮤직 다리
+app/java/           안드로이드 앱에 넣는 자바 부품(유튜브 뮤직 → 재간이)
 shared/core.js      시간 계산 · 가상 경로 · 키링 연결(웹과 서버가 같이 씀)
 server/index.mjs    웹과 API를 내는 서버
 server/kakao.mjs    카카오맵 호출

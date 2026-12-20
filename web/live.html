@@ -296,6 +296,11 @@ body.locked main>section:not(#passPanel),body.locked .tabs{display:none!importan
         <div class="box" id="wakeBox"><b>폰 화면 켜 두기</b><p>웹에서는 화면이 꺼지면 보내기가 멈춰요.</p><button type="button" class="chipbtn" id="wakeBtn" aria-pressed="false">화면 켜 두기</button></div>
         <div class="box" id="nativeBox" hidden><b>화면을 꺼도 계속 보내요</b><p>상단에 '키링 연결 중' 알림이 떠 있는 동안 보내요. 배터리 '제한 없음'은 기기 설정에서 따로 바꿀 수 있어요.</p></div>
       </div>
+      <div class="box" id="musicBox" hidden><b>재간이에게 노래 알려주기</b>
+        <p>유튜브 뮤직에서 트는 곡 이름을 서버로 보내면, 재간이 가사 화면에 그 곡 가사가 떠요. 곡 이름·가수·재생 위치만 보내요.</p>
+        <p id="musicState" role="status"></p>
+        <div class="btn-row"><button type="button" class="btn ghost" id="musicAccess" hidden>알림 접근 허용하러 가기</button><button type="button" class="chipbtn" id="musicOn" aria-pressed="false">켜기</button></div>
+      </div>
       <p class="msg" id="bleMsg" role="status"></p>
       <button type="button" class="go mute" id="passForget" hidden>이 폰에 저장된 접속 암호 지우기</button>
     </section>
@@ -871,10 +876,44 @@ body.locked main>section:not(#passPanel),body.locked .tabs{display:none!importan
     catch { alertSay('보내지 못했어요. 봇 열쇠와 대화방 번호, 봇에게 먼저 말을 걸었는지 확인해 주세요.', true); }
   };
 
+  // ── 유튜브 뮤직 → 재간이 (안드로이드 앱에서만). 곡 정보는 앱이 직접 서버로 보내고, 이 화면은 켜고 끄기만 한다.
+  const MUSIC = NATIVE && NATIVE.music;
+  const MUSIC_SAY = { ok: '잘 보내고 있어요', '401': '접속 암호가 맞지 않아요. 암호를 다시 넣어 주세요', network: '서버에 닿지 않아요. 인터넷을 확인해 주세요', no_server: '서버 주소가 없어요. 앱을 서버 주소로 다시 만들어 주세요', no_access: '알림 접근이 꺼져 있어요', '404': '서버에 재간이 창구가 없어요. 서버를 최신으로 올려 주세요' };
+  let musicOn = false;
+  async function musicRender() {
+    if (!MUSIC) return;
+    $('musicBox').hidden = false;
+    let st;
+    try { st = await MUSIC.status(); } catch { $('musicState').textContent = '상태를 읽지 못했어요.'; return; }
+    musicOn = !!st.on;
+    $('musicOn').textContent = musicOn ? '켜짐 · 끄기' : '켜기';
+    $('musicOn').setAttribute('aria-pressed', String(musicOn));
+    $('musicAccess').hidden = !!st.access;
+    let say;
+    if (!st.access) say = "먼저 '알림 접근 허용하러 가기'를 눌러 Zegan 을 켜 주세요. 회색으로 막혀 있으면 설정 → 애플리케이션 → Zegan → 오른쪽 위 ⋮ → '제한된 설정 허용' 뒤에 다시 해 주세요.";
+    else if (!musicOn) say = "알림 접근은 허용됐어요. '켜기'를 누르면 보내기 시작해요.";
+    else if (!st.running) say = '켜져 있어요. 휴대폰이 아직 이 기능을 붙이지 않았어요. 잠시 뒤에도 그대로면 알림 접근을 껐다 켜 주세요.';
+    else if (st.last && st.last !== 'ok') say = MUSIC_SAY[st.last] || ('보내지 못했어요 (' + st.last + ')');
+    else if (st.title) say = '보낸 곡: ' + st.title;
+    else say = '켜져 있어요. 유튜브 뮤직에서 노래를 틀면 보내요.';
+    $('musicState').textContent = say;
+  }
+  if (MUSIC) {
+    $('musicAccess').onclick = () => MUSIC.openAccessSettings().catch(() => { $('musicState').textContent = "설정 → 알림 → 기기 및 앱 알림(또는 '알림 접근')에서 Zegan 을 켜 주세요."; });
+    $('musicOn').onclick = async () => {
+      try { await MUSIC.setup(API, store.pass, !musicOn); } catch { $('musicState').textContent = '바꾸지 못했어요.'; return; }
+      setTimeout(musicRender, 300); setTimeout(musicRender, 3000);
+    };
+    // 설정 화면에서 돌아오면 다시 본다
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) musicRender(); });
+  }
+
   let health = null;
   function start() {
     if (health) { const real = health.real.subway || health.real.gbus; $('mode').textContent = real ? '실시간' : '가상 정보'; $('mode').classList.toggle('real', real); }
     renderTrip(); tick(); pull(); loadAlerts();
+    // 암호가 바뀌었을 수 있으니, 켜 둔 상태면 지금 암호를 앱 쪽에 다시 넣어 준다
+    if (MUSIC) MUSIC.status().then((st) => st.on ? MUSIC.setup(API, store.pass, true) : null).catch(() => {}).finally(musicRender);
     started = true;
   }
   async function boot() {
