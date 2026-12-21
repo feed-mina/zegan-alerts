@@ -144,3 +144,11 @@ test('경로 판: 걷는 거리·지나는 역·방면, 예전 구간 글 되살
   assert.deepEqual(s.map((x) => [x.type, x.at]), [['start', 0], ['walk', undefined], ['board', 8 * M], ['ride', undefined], ['alight', 28 * M], ['walk', undefined], ['end', 33 * M]]);
   assert.equal(L.routeSteps(L.legsFromText('도보 2분 → 5200'), 0).at(-1).at, null);   // 타는 시간을 모르면 도착 시각은 비운다
 });
+
+test('내릴 때 알려 주기 시각: 내리기 N분 전, 지났거나 너무 가까우면 맞추지 않음', () => {
+  const M = 60000, now = 1000 * M;
+  assert.equal(L.alarmAt(now + 20 * M, 3, now), now + 17 * M);
+  assert.equal(L.alarmAt(now + 3 * M + 10000, 3, now), null);   // 30초 안
+  assert.equal(L.alarmAt(now + 2 * M, 3, now), null);
+  assert.equal(L.alarmAt(null, 3, now), null);
+});

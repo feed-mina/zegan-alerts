@@ -18,10 +18,11 @@
     "app:sync": "npm run app:build && npx cap sync android"
   },
   "devDependencies": {
+    "@capacitor-community/bluetooth-le": "^8.4.0",
     "@capacitor/android": "^8.7.1",
     "@capacitor/cli": "^8.7.1",
     "@capacitor/core": "^8.7.1",
-    "@capacitor-community/bluetooth-le": "^8.4.0",
+    "@capacitor/local-notifications": "^8.3.2",
     "@capawesome-team/capacitor-android-foreground-service": "^8.1.0",
     "esbuild": "^0.25.0"
   }
