@@ -159,6 +159,56 @@ h2{font-size:20px;line-height:1.3;font-weight:700;margin-top:2px}
 .sheet>div{flex:1;min-height:0;background:var(--bg);border-radius:var(--radius-md);overflow:hidden;display:flex;flex-direction:column}
 .sheet header{display:flex;justify-content:space-between;align-items:center;padding:8px 8px 8px 16px;border-bottom:1px solid var(--line)}
 #postcode{flex:1;min-height:0}
+/* 경로 줄 → 아래에서 올라오는 경로 판 (Me docs/2026-12-21/zegan-route-detail-prototype) */
+.routebtn{display:block;width:100%;text-align:left;background:none;border:1px solid transparent;border-radius:var(--radius-sm);padding:8px 10px;margin:-8px -10px;width:calc(100% + 20px);font-size:13px;color:var(--sub);line-height:1.6}
+.routebtn:hover{background:var(--accent-wash);border-color:var(--accent-soft)}
+.routebtn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.routebtn .more{color:var(--accent);font-weight:700;white-space:nowrap;margin-left:4px}
+.rsheet{position:fixed;inset:0;z-index:11;display:flex;flex-direction:column;justify-content:flex-end}
+.rsheet .dim{position:absolute;inset:0;background:rgba(15,23,42,.45);opacity:0;transition:opacity .2s}
+.rsheet .panel{position:relative;max-width:520px;width:100%;margin:0 auto;max-height:88dvh;background:var(--bg);border-radius:20px 20px 0 0;display:flex;flex-direction:column;
+  transform:translateY(100%);transition:transform .26s cubic-bezier(.2,.8,.2,1);padding-bottom:env(safe-area-inset-bottom,0px);box-shadow:0 -10px 30px rgba(15,23,42,.18)}
+.rsheet.open .dim{opacity:1}.rsheet.open .panel{transform:none}
+.rsheet .grab{width:40px;height:5px;border-radius:9px;background:var(--line);margin:8px auto 0;flex:none}
+.rsheet header{display:flex;align-items:flex-start;gap:var(--space-sm);padding:8px var(--space-md) 10px;border-bottom:1px solid var(--line);flex:none}
+.rsheet header>div{flex:1;min-width:0}
+.rsheet header h2{margin:0;font-size:17px}
+.rsheet header p{font-size:12px;color:var(--sub)}
+.rsheet .body{overflow-y:auto;padding:var(--space-md);overscroll-behavior:contain}
+.rsum{display:flex;justify-content:space-between;align-items:flex-end;gap:var(--space-sm)}
+.rsum b{font-size:28px;font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums}
+.rsum span{font-size:13px;color:var(--sub);text-align:right;font-variant-numeric:tabular-nums}
+.rsum span strong{display:block;font-size:20px;color:var(--ink)}
+.rsheet .chips{margin-top:10px}
+.rbar{display:flex;gap:2px;height:10px;border-radius:999px;overflow:hidden;margin-top:var(--space-md)}
+.rbar i{display:block;height:100%;min-width:6px;background:var(--c,var(--sub))}
+.rbar i.w{background:repeating-linear-gradient(90deg,#cbd5e1 0 4px,transparent 4px 7px)}
+.rtl{margin-top:var(--space-md)}
+.rtl>li{display:grid;grid-template-columns:44px 18px 1fr;column-gap:8px;position:relative}
+.rtl em{font-style:normal;font-size:12px;font-weight:700;color:var(--sub);text-align:right;padding-top:2px;font-variant-numeric:tabular-nums}
+.rtl .rail{position:relative;display:flex;justify-content:center}
+.rtl .rail::before{content:"";position:absolute;top:0;bottom:0;width:4px;border-radius:2px;background:var(--c,transparent)}
+.rtl li.w .rail::before{width:0;border-left:4px dotted #cbd5e1;background:none}
+.rtl li.pt .rail::before{background:linear-gradient(to bottom,var(--up,transparent) 0 11px,var(--dn,transparent) 11px)}
+.rtl .dot{position:relative;z-index:1;width:14px;height:14px;border-radius:50%;background:var(--bg);border:3px solid var(--c,var(--ink));margin-top:4px}
+.rtl li.start .dot{background:var(--accent);border-color:var(--accent);box-shadow:0 0 0 4px var(--accent-soft)}
+.rtl li.end .dot{background:var(--ink);border-color:var(--ink)}
+.rtl .nm{font-weight:700;padding-bottom:10px;line-height:1.4}
+.rtl .nm small{display:block;font-size:12px;font-weight:500;color:var(--sub)}
+.rtl .walkrow{font-size:13px;color:var(--sub);padding:4px 0 14px}
+.rtl .ride{border:1px solid var(--line);border-radius:var(--radius-md);padding:12px;margin:2px 0 14px}
+.rtl .ride .h{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.lane{font-size:13px;font-weight:800;color:#fff;background:var(--c,var(--ink));border-radius:7px;padding:1px 8px}
+.rtl .ride .h small{font-size:12px;color:var(--sub)}
+.rlive{display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px;margin-top:10px;background:var(--accent-wash);border-radius:10px;padding:8px 10px;font-size:12px;color:var(--sub)}
+.rlive b{font-size:18px;font-weight:800;color:var(--accent-ink);font-variant-numeric:tabular-nums}
+.rexp{display:flex;align-items:center;gap:4px;margin-top:8px;background:none;border:0;padding:4px 0;font-size:13px;font-weight:700;color:var(--sub);min-height:32px}
+.rexp::after{content:"▾";transition:transform .2s}.rexp[aria-expanded="true"]::after{transform:rotate(180deg)}
+.rstops{margin:2px 0 0 4px;border-left:2px solid var(--line);padding-left:12px}
+.rstops li{font-size:13px;padding:2px 0;position:relative}
+.rstops li::before{content:"";position:absolute;left:-18px;top:10px;width:8px;height:8px;border-radius:50%;background:var(--bg);border:2px solid #cbd5e1}
+.rnote{font-size:12px;color:var(--sub);margin-top:var(--space-sm)}
+@media (prefers-reduced-motion: reduce){.rsheet .panel,.rsheet .dim{transition:none}}
 /* 잠금: 암호가 맞을 때까지 다른 화면과 아래 메뉴를 숨긴다 */
 body.locked main>section:not(#passPanel),body.locked .tabs{display:none!important}
 .passrow{display:flex;gap:var(--space-sm)}.passrow .in{flex:1;min-width:0}
@@ -197,7 +247,7 @@ body.locked main>section:not(#passPanel),body.locked .tabs{display:none!importan
           <div class="track" aria-hidden="true"><i class="stop" style="left:0%"></i><i class="stop" style="left:24%"></i><i class="stop" style="left:48%"></i><i class="stop" style="left:72%"></i><i class="st"></i><i class="veh" id="cvVeh" style="left:0"></i></div>
           <div class="chips" id="cvChips"></div>
         </div>
-        <p class="desc" id="nowRoute" hidden></p>
+        <button type="button" class="routebtn" id="nowRoute" aria-haspopup="dialog" aria-controls="routeSheet" hidden></button>
         <div id="nextBox"><p class="eyebrow" id="nextEyebrow"></p><ul class="rows" id="nextRows"></ul></div>
         <p class="msg" id="liveMsg" role="status"></p>
         <button type="button" class="go" data-go="trip">다른 구간 보기 →</button>
@@ -310,6 +360,14 @@ body.locked main>section:not(#passPanel),body.locked .tabs{display:none!importan
   </div></nav>
 </div>
 
+<div class="rsheet" id="routeSheet" hidden>
+  <div class="dim" id="routeDim"></div>
+  <div class="panel" role="dialog" aria-modal="true" aria-labelledby="h-route">
+    <div class="grab" aria-hidden="true"></div>
+    <header><div><h2 id="h-route">경로 자세히</h2><p id="routeFrom"></p></div><button type="button" class="go mute" id="routeClose">닫기</button></header>
+    <div class="body" id="routeBody"></div>
+  </div>
+</div>
 <div class="sheet" id="sheet" hidden>
   <div role="dialog" aria-modal="true" aria-labelledby="h-sheet">
     <header><h2 id="h-sheet" style="margin:0;font-size:16px">주소 찾기</h2><button type="button" class="go mute" id="sheetClose">닫기</button></header>
@@ -335,6 +393,7 @@ body.locked main>section:not(#passPanel),body.locked .tabs{display:none!importan
   // trip = { type:'subway'|'gbus', station, stop, name, walk, keys:[], dest }
 
   let raw = [], fetchedAt = 0, view = 0, shownPos = [0, 0, 0], frameState = null, fails = 0, mode = '';
+  let lastPlan = null, routeOpener = null; const routeOpen = new Set();   // 경로 판이 쓰는 마지막 실시간 값
   const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
   // 걷는 시간은 '도보' 글씨 대신 발걸음 아이콘으로 보여 준다.
   const walkEl = (min, cls = '') => { const e = el('span', 'ft' + (cls ? ' ' + cls : ''), min + '분'); e.setAttribute('aria-label', '도보 ' + min + '분'); return e; };
@@ -508,7 +567,8 @@ body.locked main>section:not(#passPanel),body.locked .tabs{display:none!importan
   }
   function renderPlan(t, rows, walk) {
     const plan = $('nowPlan');
-    $('nowRoute').hidden = !t.route; if (t.route) $('nowRoute').replaceChildren(...withWalk('경로 · ' + t.route.text + ' · 환승 ' + t.route.transfers + '번 · 약 ' + t.route.totalMin + '분'));
+    $('nowRoute').hidden = !t.route; if (t.route) $('nowRoute').replaceChildren(...withWalk('경로 · ' + t.route.text + ' · 환승 ' + t.route.transfers + '번 · 약 ' + t.route.totalMin + '분'), el('span', 'more', '자세히 ›'));
+    lastPlan = { t, rows, walk }; if (!$('routeSheet').hidden) renderRouteSheet();
     let text = '', warn = false;
     const catchable = rows.find((r) => r.sec >= 0 && r.sec >= walk * 60);
     if (t.timeMode === 'arrive') {
@@ -524,6 +584,92 @@ body.locked main>section:not(#passPanel),body.locked .tabs{display:none!importan
     }
     plan.hidden = !text; plan.textContent = text; plan.classList.toggle('warn', warn);
   }
+  // ── 경로 판: 실시간 화면의 「경로 · …」 줄을 누르면 아래에서 올라온다.
+  const LANE_COLOR = { '1호선': '#0052a4', '2호선': '#00a84d', '3호선': '#ef7c1c', '4호선': '#00a5de', '5호선': '#996cac', '6호선': '#cd7c2f', '7호선': '#747f00', '8호선': '#e6186c', '9호선': '#bdb092',
+    '수인분당': '#f5a200', '신분당': '#d4003b', '경의중앙': '#77c4a3', '공항철도': '#0090d2', '경춘': '#0c8e72' };
+  const laneColor = (l) => l.kind === 'B' ? '#dc2626' : (Object.entries(LANE_COLOR).find(([k]) => L.sameLine(k, (l.names && l.names[0]) || '')) || [])[1] || 'var(--accent)';
+  const laneName = (l) => l.kind === 'B' ? l.names.slice(0, 2).join('/') + (l.names.length > 2 ? ' 외' : '') : (l.names && l.names[0]) || '전철';
+  function renderRouteSheet() {
+    const ctx = lastPlan; if (!ctx || !ctx.t.route) return;
+    const { t, rows, walk } = ctx, r = t.route;
+    // 첫 걷기는 구간에서 고친 「걷는 시간」을 따른다(실시간 화면의 여유·도착 예상과 같은 값).
+    const legs = (r.legs && r.legs.length ? r.legs : L.legsFromText(r.text)).map((l, i) => (i === 0 && l.kind === 'W' ? { ...l, min: walk } : l)).filter((l) => !(l.kind === 'W' && l.min === 0));
+    const catchable = rows.find((x) => x.sec >= 0 && x.sec >= walk * 60);
+    const now = Date.now(), steps = L.routeSteps(legs, now, catchable ? catchable.sec * 1000 : 0);
+    // 구간 분을 모르면(예전 구간) 실시간 화면과 같은 방식으로 도착을 어림한다.
+    const end = steps[steps.length - 1].at || (catchable ? now + catchable.sec * 1000 + r.rideMin * 60000 : 0);
+    $('routeFrom').textContent = (t.origin || t.name) + ' → ' + (t.dest || '도착지');
+    const sum = el('div', 'rsum'), right = el('span', '', '도착 예상');
+    right.append(el('strong', '', end ? hm(end) : '—')); sum.append(el('b', '', '약 ' + r.totalMin + '분'), right);
+    const walkSum = legs.filter((l) => l.kind === 'W').reduce((n, l) => n + (l.min || 0), 0);
+    const chips = el('div', 'chips');
+    chips.append(el('span', 'chip', '환승 ' + r.transfers + '번'), ...(walkSum ? [el('span', 'chip', '걷기 ' + walkSum + '분')] : []), ...(r.fare ? [el('span', 'chip', '요금 ' + Number(r.fare).toLocaleString('ko-KR') + '원')] : []));
+    const bar = el('div', 'rbar'); bar.setAttribute('aria-hidden', 'true');
+    legs.forEach((l) => { const i = el('i', l.kind === 'W' ? 'w' : ''); i.style.flex = String(Number.isFinite(l.min) && l.min > 0 ? l.min : 3); if (l.kind !== 'W') i.style.setProperty('--c', laneColor(l)); bar.append(i); });
+    const ol = el('ol', 'rtl'); let firstRide = true;
+    const point = (cls, at, name, sub, up, dn, c) => {
+      const li = el('li', 'pt ' + cls), rail = el('span', 'rail'), nm = el('div', 'nm', name);
+      if (up) li.style.setProperty('--up', up); if (dn) li.style.setProperty('--dn', dn); if (c) li.style.setProperty('--c', c);
+      rail.append(el('span', 'dot')); if (sub) nm.append(el('small', '', sub));
+      li.append(el('em', '', at ? hm(at) : ''), rail, nm); return li;
+    };
+    const GRAY = '#cbd5e1';
+    steps.forEach((s, i) => {
+      const prev = steps[i - 1], next = steps[i + 1];
+      if (s.type === 'start') ol.append(point('start', s.at, '지금 출발', t.origin || '', '', next && next.type === 'walk' ? GRAY : ''));
+      else if (s.type === 'end') ol.append(point('end', s.at, t.dest || '도착', '도착', prev && prev.type === 'walk' ? GRAY : '', ''));
+      else if (s.type === 'walk') {
+        const li = el('li', 'w'), d = el('div', 'walkrow'); d.append(walkEl(s.leg.min == null ? '?' : s.leg.min), document.createTextNode(' 걷기' + (s.leg.m ? ' · 약 ' + s.leg.m + 'm' : '')));
+        li.append(el('em'), el('span', 'rail'), d); ol.append(li);
+      } else if (s.type === 'board' || s.type === 'alight') {
+        const c = laneColor(s.leg), bus = s.leg.kind === 'B', on = s.type === 'board';
+        const name = (on ? s.leg.from : s.leg.to) || (on && s.leg === legs.find((x) => x.kind !== 'W') ? t.name : '') || (on ? '타는 곳' : '내리는 곳');
+        const sub = on ? '여기서 ' + (bus ? '버스' : '전철') + ' 타요' : '여기서 내려요';
+        ol.append(point(on ? 'on' : 'off', s.at, name, sub, on ? (prev && prev.type === 'walk' ? GRAY : '') : c, on ? c : (next && next.type === 'walk' ? GRAY : ''), c));
+      } else if (s.type === 'ride') {
+        const l = s.leg, li = el('li'), box = el('div', 'ride'), h = el('div', 'h'), lane = el('span', 'lane', laneName(l));
+        li.style.setProperty('--c', laneColor(l)); lane.setAttribute('aria-label', (l.kind === 'B' ? '버스 ' : '전철 ') + laneName(l));
+        h.append(lane, ...(l.way ? [el('small', '', l.way + ' 방면')] : [])); box.append(h);
+        if (firstRide && catchable) { const lv = el('div', 'rlive'); lv.append(el('b', '', etaText(catchable)), document.createTextNode(nameOf(catchable) + (catchable.status && catchable.status !== etaText(catchable) ? ' · ' + catchable.status : '') + (mode === 'real' ? ' · 실시간' : ' · 가상 정보'))); box.append(lv); }
+        firstRide = false;
+        const info = [l.stops ? l.stops + (l.kind === 'B' ? '개 정류장' : '개 역') : '', Number.isFinite(l.min) ? l.min + '분' : ''].filter(Boolean).join(' · ');
+        if (l.pass && l.pass.length) {
+          const b = el('button', 'rexp', (l.kind === 'B' ? '지나는 정류장 ' : '지나는 역 ') + l.pass.length + '개' + (Number.isFinite(l.min) ? ' · ' + l.min + '분' : '')), list = el('ol', 'rstops');
+          const k = legs.indexOf(l), o0 = routeOpen.has(k);   // 5초마다 다시 그려도 펼친 목록은 그대로
+          b.type = 'button'; b.setAttribute('aria-expanded', String(o0)); list.hidden = !o0; l.pass.forEach((x) => list.append(el('li', '', x)));
+          b.onclick = () => { const o = list.hidden; list.hidden = !o; b.setAttribute('aria-expanded', String(o)); if (o) routeOpen.add(k); else routeOpen.delete(k); };
+          box.append(b, list);
+        } else if (info) box.append(el('p', 'rnote', info));
+        li.append(el('em'), el('span', 'rail'), box); ol.append(li);
+      }
+    });
+    const notes = [];
+    if (!(r.legs && r.legs.length)) notes.push('예전에 저장한 구간이라 타는 시간과 정류장 이름이 없어요. 구간을 다시 만들면 자세히 보여요.');
+    if (catchable && t.route.legs) notes.push('시각은 지금 기준 예상이에요. 갈아탈 때 기다리는 시간은 넣지 않았어요.');
+    const body = $('routeBody'), top = body.scrollTop;
+    body.replaceChildren(sum, chips, bar, ol, ...notes.map((x) => el('p', 'rnote', x))); body.scrollTop = top;
+  }
+  function openRouteSheet() {
+    if (!lastPlan) return;
+    routeOpener = document.activeElement; routeOpen.clear(); renderRouteSheet();
+    const sh = $('routeSheet'); sh.hidden = false; $('routeBody').scrollTop = 0;
+    requestAnimationFrame(() => requestAnimationFrame(() => sh.classList.add('open')));
+    $('routeClose').focus();
+    try { history.pushState({ routeSheet: 1 }, ''); } catch {}   // 폰의 뒤로 가기로 판을 닫게
+  }
+  function closeRouteSheet(fromBack) {
+    const sh = $('routeSheet'); if (sh.hidden) return;
+    if (fromBack !== true && history.state && history.state.routeSheet) { history.back(); return; }   // popstate 가 다시 부른다
+    sh.classList.remove('open');
+    const done = () => { sh.hidden = true; if (routeOpener && routeOpener.focus) routeOpener.focus(); };
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) done(); else setTimeout(done, 260);
+  }
+  $('nowRoute').onclick = openRouteSheet;
+  $('routeClose').onclick = () => closeRouteSheet();
+  $('routeDim').onclick = () => closeRouteSheet();
+  addEventListener('popstate', () => closeRouteSheet(true));
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeRouteSheet(); });
+
   function renderNow(t, rows, walk) {
     $('nowEyebrow').replaceChildren('NOW · ' + t.name + (t.dest ? ' → ' + t.dest : '') + (walk ? ' · ' : ''), ...(walk ? [walkEl(walk)] : []));
     $('stamp').textContent = fetchedAt ? new Date(fetchedAt).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }) + ' 기준' : '';
@@ -716,7 +862,7 @@ body.locked main>section:not(#passPanel),body.locked .tabs{display:none!importan
       type: f.type, station: f.station, stop: f.stop, name: f.type === 'subway' ? f.station : x.from, walk: x.firstWalkMin,
       keys: f.type === 'subway' ? [] : [...(f.names || [])], match: f.type === 'subway' ? f : null,
       dest: draft.to ? draft.to.name : '', origin: draft.from ? draft.from.name : '',
-      route: { totalMin: x.totalMin, rideMin: Math.max(0, x.totalMin - x.firstWalkMin), transfers: x.transfers, text: L.routeText(x), fare: x.fare },
+      route: { totalMin: x.totalMin, rideMin: Math.max(0, x.totalMin - x.firstWalkMin), transfers: x.transfers, text: L.routeText(x), fare: x.fare, legs: x.legs || null },
       timeMode: 'now', target: '',
     });
     step('save');
