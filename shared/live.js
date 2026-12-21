@@ -108,7 +108,15 @@
         const t = num(s.trafficType), lanes = list(s.lane);
         const kind = t === 1 ? 'T' : t === 2 ? 'B' : 'W';
         const names = kind === 'B' ? lanes.map((l) => clean(l.busNo)).filter(Boolean) : kind === 'T' ? lanes.map((l) => ODSAY_LINE[num(l.subwayCode)] || clean(l.name).replace(/^수도권\s*/, '')).filter(Boolean) : [];
-        return { kind, min: Math.max(0, Math.round(num(s.sectionTime) || 0)), from: clean(s.startName), to: clean(s.endName), names, stops: num(s.stationCount) || 0, raw: s };
+        const leg = { kind, min: Math.max(0, Math.round(num(s.sectionTime) || 0)), from: clean(s.startName), to: clean(s.endName), names, stops: num(s.stationCount) || 0, raw: s };
+        if (kind === 'W') { const m = Math.round(num(s.distance)); if (m > 0) leg.m = m; }
+        else {
+          // 지나는 정류장·역 이름(타는 곳과 내리는 곳은 뺀다). 경로 판에서 펼쳐 보여 준다.
+          const pass = list(s.passStopList?.stations).map((x) => clean(x?.stationName)).filter(Boolean);
+          if (pass.length > 2) leg.pass = pass.slice(1, -1).slice(0, 60);
+          if (kind === 'T' && clean(s.way)) leg.way = clean(s.way);
+        }
+        return leg;
       }).filter((l) => l.kind !== 'W' || l.min > 0);
       const ride = legs.find((l) => l.kind !== 'W');
       if (!ride) return null;
@@ -128,6 +136,35 @@
       };
     }).filter((r) => r && r.first && (r.first.type === 'subway' ? r.first.station : r.first.stop));
   }
+  // 저장된 구간에 구간 목록(legs)이 없을 때(예전에 저장한 구간) 한 줄 요약 글에서 구간을 되살린다. 타는 시간은 모른다(min: null).
+  function legsFromText(text) {
+    return String(text || '').split(' → ').map((x) => x.trim()).filter(Boolean).map((x) => {
+      const w = x.match(/^도보 (\d+)분$/);
+      if (w) return { kind: 'W', min: Number(w[1]), from: '', to: '', names: [], stops: 0 };
+      const names = x.replace(/ 외$/, '').split('/').filter(Boolean);
+      const subway = /(호선|선|철도)$/.test(names[0] || '') && !/^\d+$/.test(names[0]);
+      return { kind: subway ? 'T' : 'B', min: null, from: '', to: '', names, stops: 0 };
+    });
+  }
+
+  // 경로 판의 세로 줄: 지금(startMs) 출발 → 걷기·타기·내리기 → 도착 시각을 차례로 더한다.
+  // firstWaitMs: 첫 차가 올 때까지 남은 시간(실시간). 첫 차는 걸어가서 기다린 뒤 탄다. 분을 모르는 구간이 있으면 그 뒤 시각은 비운다.
+  function routeSteps(legs, startMs, firstWaitMs = 0) {
+    const out = [{ type: 'start', at: startMs }];
+    let t = startMs, firstRide = true;
+    for (const l of legs || []) {
+      const known = Number.isFinite(l.min) && t != null;
+      if (l.kind === 'W') { out.push({ type: 'walk', leg: l }); t = known ? t + l.min * 60000 : null; continue; }
+      if (firstRide && t != null && firstWaitMs > 0) t = Math.max(t, startMs + firstWaitMs);
+      firstRide = false;
+      out.push({ type: 'board', at: t, leg: l }, { type: 'ride', leg: l });
+      t = known ? t + l.min * 60000 : null;
+      out.push({ type: 'alight', at: t, leg: l });
+    }
+    out.push({ type: 'end', at: t });
+    return out;
+  }
+
   // 경로 한 줄 요약: "도보 3분 → 7770 → 4호선 → 도보 2분"
   const routeText = (r) => r.legs.map((l) => l.kind === 'W' ? '도보 ' + l.min + '분' : (l.kind === 'B' ? l.names.slice(0, 2).join('/') + (l.names.length > 2 ? ' 외' : '') : l.names[0] || '전철')).join(' → ');
 
@@ -224,7 +261,7 @@
   function mockRoutes() {
     return [
       { id: 'r0', totalMin: 42, fare: 1500, transfers: 1, walkM: 520, firstWalkMin: 3, from: '가상 정류장 A', to: '가상 도착역',
-        legs: [{ kind: 'W', min: 3, from: '', to: '가상 정류장 A', names: [], stops: 0 }, { kind: 'B', min: 18, from: '가상 정류장 A', to: '가상역 가', names: ['7770', '88'], stops: 6 },
+        legs: [{ kind: 'W', min: 3, from: '', to: '가상 정류장 A', names: [], stops: 0, m: 210 }, { kind: 'B', min: 18, from: '가상 정류장 A', to: '가상역 가', names: ['7770', '88'], stops: 6, pass: ['가상 정류장 B', '가상 정류장 C', '가상 정류장 D', '가상 정류장 E', '가상 정류장 F'] },
           { kind: 'W', min: 2, from: '', to: '', names: [], stops: 0 }, { kind: 'T', min: 17, from: '가상역 가', to: '가상 도착역', names: ['가상선'], stops: 7 }, { kind: 'W', min: 2, from: '', to: '', names: [], stops: 0 }],
         first: { type: 'gbus', stop: '900001', names: ['7770', '88'] } },
       { id: 'r1', totalMin: 49, fare: 1400, transfers: 0, walkM: 900, firstWalkMin: 5, from: '가상역 가', to: '가상 도착역',
@@ -233,5 +270,5 @@
     ];
   }
 
-  g.TransitLive = { LINE, cols, fit, clean, stationName, walkMin, normalizeSubway, normalizeGbus, normalizeSbus, parseArrmsg, normalizeOdsay, routeText, routeKeys, sameLine, present, encodeFrame, decodeFrame, retime, chunks, mockRows, mockRoutes };
+  g.TransitLive = { LINE, cols, fit, clean, stationName, walkMin, normalizeSubway, normalizeGbus, normalizeSbus, parseArrmsg, normalizeOdsay, routeText, legsFromText, routeSteps, routeKeys, sameLine, present, encodeFrame, decodeFrame, retime, chunks, mockRows, mockRoutes };
 })(globalThis);

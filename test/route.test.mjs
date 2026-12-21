@@ -124,3 +124,23 @@ test('알림 계획: 전철 방향 이름의 | 를 지우지 않는다', () => {
   const plan = cleanPlans([{ id: 'a2', type: 'subway', station: '화서', name: '화서', keys: ['수인분당|상행'], walk: 9, days: [1], from: '07:00', to: '08:00' }]);
   assert.deepEqual(plan[0].keys, ['수인분당|상행']);
 });
+
+test('경로 판: 걷는 거리·지나는 역·방면, 예전 구간 글 되살리기, 세로 줄 시각', () => {
+  const rs = L.normalizeOdsay({ result: { path: [{ info: { totalTime: 30 }, subPath: [
+    { trafficType: 3, sectionTime: 5, distance: 340 },
+    { trafficType: 1, sectionTime: 20, stationCount: 3, lane: [{ name: '수도권 1호선', subwayCode: 1 }], startName: '가', endName: '라', way: '라',
+      passStopList: { stations: [{ stationName: '가' }, { stationName: '나' }, { stationName: '다' }, { stationName: '라' }] } },
+    { trafficType: 3, sectionTime: 5, distance: 300 },
+  ] }] } });
+  const [w, t] = rs[0].legs;
+  assert.equal(w.m, 340);
+  assert.deepEqual([t.pass, t.way], [['나', '다'], '라']);
+
+  assert.deepEqual(L.legsFromText('도보 6분 → 5200 → 도보 3분 → 1호선 → 도보 4분').map((l) => [l.kind, l.min, l.names.join('/')]),
+    [['W', 6, ''], ['B', null, '5200'], ['W', 3, ''], ['T', null, '1호선'], ['W', 4, '']]);
+  assert.deepEqual(L.legsFromText('7770/7780 외').map((l) => l.names), [['7770', '7780']]);
+
+  const M = 60000, s = L.routeSteps(rs[0].legs, 0, 8 * M);   // 걸어서 5분, 첫 차는 8분 후
+  assert.deepEqual(s.map((x) => [x.type, x.at]), [['start', 0], ['walk', undefined], ['board', 8 * M], ['ride', undefined], ['alight', 28 * M], ['walk', undefined], ['end', 33 * M]]);
+  assert.equal(L.routeSteps(L.legsFromText('도보 2분 → 5200'), 0).at(-1).at, null);   // 타는 시간을 모르면 도착 시각은 비운다
+});
