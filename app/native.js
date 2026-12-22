@@ -3,6 +3,7 @@
 import { Capacitor, registerPlugin } from '@capacitor/core';
 import { BleClient } from '@capacitor-community/bluetooth-le';
 import { ForegroundService } from '@capawesome-team/capacitor-android-foreground-service';
+import { LocalNotifications } from '@capacitor/local-notifications';
 
 const ZeganMusic = registerPlugin('ZeganMusic');   // 유튜브 뮤직 → 재간이 (app/java/ZeganMusicPlugin.java)
 const CONNECTED_DEVICE = 16;   // 안드로이드의 「연결된 기기」 작업 종류 번호(FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)
@@ -36,6 +37,17 @@ if (Capacitor.isNativePlatform()) {
       const id = deviceId; deviceId = null;
       try { await ForegroundService.stopForegroundService(); } catch {}
       if (id) await BleClient.disconnect(id);
+    },
+    // 경로 판의 「내릴 때 알려 주기」: 정한 시각에 폰 알림 한 번. 앱을 꺼도 온다.
+    // 처음 한 번은 알림 허용, 안드로이드 12부터는 「알람 및 리마인더」 허용 화면이 뜰 수 있다(거절하면 몇 분 늦게 올 수 있다).
+    alarm: {
+      async schedule(id, at, title, body) {
+        const p = await LocalNotifications.requestPermissions();
+        if (p.display !== 'granted') throw new Error('denied');
+        const r = await LocalNotifications.schedule({ notifications: [{ id, title, body, smallIcon: 'ic_stat_keyring', schedule: { at: new Date(at), allowWhileIdle: true } }] });
+        return { inexact: !!(r && r.warning) };
+      },
+      cancel: (id) => LocalNotifications.cancel({ notifications: [{ id }] }),
     },
     // 유튜브 뮤직에서 지금 트는 곡을 재간이 서버로 보내기 (안드로이드 「알림 접근」 허용이 필요하다)
     music: {

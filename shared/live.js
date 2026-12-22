@@ -165,6 +165,13 @@
     return out;
   }
 
+  // 「내릴 때 알려 주기」 시각: 내리는 예상 시각에서 leadMin 분 전. 이미 지났거나 30초 안이면 null(맞출 수 없음).
+  function alarmAt(alightMs, leadMin, nowMs) {
+    if (!Number.isFinite(alightMs)) return null;
+    const at = alightMs - leadMin * 60000;
+    return at > nowMs + 30000 ? at : null;
+  }
+
   // 경로 한 줄 요약: "도보 3분 → 7770 → 4호선 → 도보 2분"
   const routeText = (r) => r.legs.map((l) => l.kind === 'W' ? '도보 ' + l.min + '분' : (l.kind === 'B' ? l.names.slice(0, 2).join('/') + (l.names.length > 2 ? ' 외' : '') : l.names[0] || '전철')).join(' → ');
 
@@ -270,5 +277,5 @@
     ];
   }
 
-  g.TransitLive = { LINE, cols, fit, clean, stationName, walkMin, normalizeSubway, normalizeGbus, normalizeSbus, parseArrmsg, normalizeOdsay, routeText, legsFromText, routeSteps, routeKeys, sameLine, present, encodeFrame, decodeFrame, retime, chunks, mockRows, mockRoutes };
+  g.TransitLive = { LINE, cols, fit, clean, stationName, walkMin, normalizeSubway, normalizeGbus, normalizeSbus, parseArrmsg, normalizeOdsay, routeText, legsFromText, routeSteps, alarmAt, routeKeys, sameLine, present, encodeFrame, decodeFrame, retime, chunks, mockRows, mockRoutes };
 })(globalThis);
