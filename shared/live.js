@@ -184,6 +184,14 @@
     return [...new Set((toward.length ? toward : line).map((r) => r.key))];
   }
 
+  // 빈자리 글. 일반 버스는 빈자리를 세지 않는데도 0으로 오는 일이 있어, 0은 광역·직행(네 자리, M·G·P)일 때만 믿는다.
+  // full 은 폰 화면용. 키링은 5칸뿐이라 '만석'으로 줄인다.
+  function seatText(r, full = false) {
+    if (!Number.isFinite(r.seats)) return '';
+    if (r.seats > 0) return r.seats + '석';
+    return /^[MGP]?\d{4}/.test(r.name) ? (full ? '빈자리 없음' : '만석') : '';
+  }
+
   // 공통 줄 → 키링에 그릴 줄. keys 가 있으면 고른 방향·노선만 남긴다.
   function present(rows, { walk = 0, keys = null, max = 3 } = {}) {
     const pick = keys && keys.length ? rows.filter((r) => keys.includes(r.key)) : rows;
@@ -203,11 +211,33 @@
       // 화면 선로는 4칸이다. 100 = 내 정류장, 0 = 4칸 넘게 떨어짐.
       const steps = r.away === -1 ? 0 : Number.isFinite(r.away) ? r.away : Number.isFinite(min) ? min / 2 : 4;
       const pos = Math.max(0, Math.min(100, Math.round(100 - steps * 25)));
-      const extra = Number.isFinite(r.seats) ? r.seats + '석' : r.kind === 'T' ? r.line : '';
+      const extra = r.kind === 'T' ? r.line : seatText(r);
+      // raw: 폰 화면에서 차를 눌러 자세히 볼 때 쓰는 원래 줄. 키링으로는 보내지 않는다.
       // sec: 키링이 스스로 줄여 갈 남은 초. 모르거나 이미 떠난 차는 -1.
       const sec = r.away !== -1 && Number.isFinite(r.etaSec) ? Math.max(0, Math.round(r.etaSec)) : -1;
-      return { kind: r.kind, key: r.key, name: fit(r.name, 7), eta: fit(eta, 4), pos, status: fit(status, 10), extra: fit(extra, 5), msg: fit(msg, 14), gone: r.away === -1, sec };
+      return { kind: r.kind, key: r.key, name: fit(r.name, 7), eta: fit(eta, 4), pos, status: fit(status, 10), extra: fit(extra, 5), msg: fit(msg, 14), gone: r.away === -1, sec, raw: r };
     });
+  }
+
+  // 고른 노선이 도착 정보에 하나도 없을 때 보여 줄 이름: '6502번', '7770·88번', '4호선 상행'. 고른 것이 없거나 하나라도 오면 ''.
+  function missingName(rows, keys) {
+    if (!keys || !keys.length || rows.some((r) => keys.includes(r.key))) return '';
+    const names = keys.slice(0, 2).map((k) => k.replace('|', ' ').trim());
+    return names.join('·') + (keys[0].includes('|') ? '' : '번') + (keys.length > 2 ? ' 등' : '');
+  }
+
+  // 같은 곳에서 출발하는 경로들만 남긴다(목록에서 다른 차를 눌렀을 때 쓴다). 구간에 함께 저장하므로 필요한 값만 담는다.
+  const slimRoute = (x) => ({ totalMin: x.totalMin, rideMin: Math.max(0, x.totalMin - x.firstWalkMin), transfers: x.transfers, text: routeText(x), fare: x.fare, legs: x.legs || null });
+  function altRoutes(routes, first) {
+    const same = (f) => f && f.type === first.type && (f.type === 'subway' ? f.station === first.station : String(f.stop) === String(first.stop));
+    return (routes || []).filter((x) => same(x.first)).slice(0, 5).map((x) => ({ ...slimRoute(x), first: { type: x.first.type, line: x.first.line, next: x.first.next, names: x.first.names } }));
+  }
+  // 누른 차(row)를 타고 도착지까지 가는 경로. 고른 경로에 맞으면 그것, 아니면 함께 찾은 경로에서 고른다. 없으면 null.
+  function routeForCar(trip, row) {
+    const firstOf = (route) => { const l = route && (route.legs || legsFromText(route.text)).find((x) => x.kind !== 'W'); return l && l.kind === 'B' ? { type: 'bus', names: l.names || [] } : null; };
+    const fits = (first) => !!first && (first.type === 'subway' ? routeKeys([row], first).length > 0 && (!first.next || !row.toward || row.toward.replace(/방면$/, '').trim() === first.next) : (first.names || []).includes(row.key));
+    if (trip.route && fits(trip.match || firstOf(trip.route))) return trip.route;
+    return (trip.alts || []).find((a) => fits(a.first)) || null;
   }
 
   // 키링으로 보낼 글. 줄마다 "종류|값|값…", 마지막 줄은 점 하나.
@@ -277,5 +307,5 @@
     ];
   }
 
-  g.TransitLive = { LINE, cols, fit, clean, stationName, walkMin, normalizeSubway, normalizeGbus, normalizeSbus, parseArrmsg, normalizeOdsay, routeText, legsFromText, routeSteps, alarmAt, routeKeys, sameLine, present, encodeFrame, decodeFrame, retime, chunks, mockRows, mockRoutes };
+  g.TransitLive = { LINE, cols, fit, clean, stationName, walkMin, normalizeSubway, normalizeGbus, normalizeSbus, parseArrmsg, normalizeOdsay, routeText, legsFromText, routeSteps, alarmAt, routeKeys, sameLine, seatText, missingName, slimRoute, altRoutes, routeForCar, present, encodeFrame, decodeFrame, retime, chunks, mockRows, mockRoutes };
 })(globalThis);

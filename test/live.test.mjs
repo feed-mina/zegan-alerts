@@ -139,3 +139,37 @@ test('API: 암호 확인 주소는 맞으면 200, 틀리면 401, 암호를 안 �
   assert.equal((await liveApi(u('/api/live/auth'), { LIVE_PASSCODE: 'p' }, 0, '')).status, 401);
   assert.equal((await liveApi(u('/api/live/auth'), {}, 0, '')).status, 200);
 });
+
+test('빈자리: 0은 광역·직행일 때만 믿고, 키링에는 짧게 적는다', () => {
+  const bus = (name, seats) => ({ kind: 'B', key: name, name, etaSec: 300, away: 3, seats });
+  const extra = (name, seats) => L.present([bus(name, seats)])[0].extra;
+  assert.deepEqual([extra('62', 0), extra('99-3', 0), extra('6502', 0), extra('M5107', 0), extra('62', 7), extra('62', NaN)], ['', '', '만석', '만석', '7석', '']);
+  assert.equal(L.seatText(bus('6502', 0), true), '빈자리 없음');
+  assert.equal(L.seatText(bus('62', null), true), '');
+});
+
+test('고른 버스가 안 보일 때 번호를 알려 준다', () => {
+  const rows = [{ key: '62' }, { key: '99-3' }];
+  assert.equal(L.missingName(rows, ['6502']), '6502번');
+  assert.equal(L.missingName([], ['6502', '3400']), '6502·3400번');
+  assert.equal(L.missingName([], ['1', '2', '3']), '1·2번 등');
+  assert.equal(L.missingName([], ['4호선|상행']), '4호선 상행');
+  assert.equal(L.missingName(rows, ['6502', '62']), '');      // 하나라도 오면 알리지 않는다
+  assert.equal(L.missingName(rows, []), '');
+});
+
+test('누른 차로 가는 길: 고른 경로 → 함께 찾은 경로 → 없음', () => {
+  const [bus, train] = L.mockRoutes();
+  const other = { ...bus, id: 'r2', totalMin: 60, legs: bus.legs.map((l) => (l.kind === 'B' ? { ...l, names: ['M5107'] } : l)), first: { ...bus.first, names: ['M5107'] } };
+  const trip = { type: 'gbus', stop: '900001', match: null, route: L.slimRoute(bus), alts: L.altRoutes([bus, train, other], bus.first) };
+  assert.equal(trip.alts.length, 2);                            // 다른 곳에서 출발하는 전철 경로는 빠진다
+  const car = (key) => ({ kind: 'B', key, name: key });
+  assert.equal(L.routeForCar(trip, car('88')), trip.route);
+  assert.equal(L.routeForCar(trip, car('M5107')).totalMin, 60);
+  assert.equal(L.routeForCar(trip, car('62')), null);
+  assert.equal(L.routeForCar({ ...trip, alts: undefined }, car('M5107')), null);      // 예전에 만든 구간
+  const sub = { type: 'subway', station: '가상역 가', match: train.first, route: L.slimRoute(train), alts: L.altRoutes([bus, train], train.first) };
+  const [up, down] = L.mockRows('subway', 0);
+  assert.equal(L.routeForCar(sub, up), sub.route);
+  assert.equal(L.routeForCar(sub, down), null);                 // 반대 방향
+});
