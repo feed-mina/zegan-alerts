@@ -31,7 +31,7 @@ button{cursor:pointer}
 .top{position:sticky;top:0;z-index:5;background:var(--bg);display:flex;align-items:center;gap:var(--space-sm);
   padding:calc(10px + env(safe-area-inset-top,0px)) var(--space-md) 10px;border-bottom:1px solid var(--line)}
 .top b{font-size:16px;margin-right:auto;display:inline-flex;align-items:center;gap:8px;letter-spacing:-.01em}.top .logo{width:24px;height:24px;flex:none}
-.live{font-size:12px;color:var(--sub);font-variant-numeric:tabular-nums}
+.clock{font-size:15px;font-weight:600;color:var(--sub);font-variant-numeric:tabular-nums;letter-spacing:0;margin-left:2px}
 .badge{font-size:11px;font-weight:700;padding:2px 8px;border-radius:var(--radius-pill);background:var(--soft);color:var(--sub);border:1px solid var(--line);white-space:nowrap}
 .badge.real{background:var(--calm-soft);color:var(--calm);border-color:var(--calm-soft)}
 main{flex:1;padding:var(--space-md);padding-bottom:calc(72px + env(safe-area-inset-bottom,0px))}
@@ -165,6 +165,20 @@ h2{font-size:20px;line-height:1.3;font-weight:700;margin-top:2px}
 .routebtn:hover{background:var(--accent-wash);border-color:var(--accent-soft)}
 .routebtn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .routebtn .more{color:var(--accent);font-weight:700;white-space:nowrap;margin-left:4px}
+/* 오는 차를 누르면 자세히 */
+.rows>li{padding:0}
+.rows button{display:flex;width:100%;justify-content:space-between;align-items:center;gap:var(--space-sm);text-align:left;background:none;border:0;padding:10px 0;min-height:52px}
+.rows button .n::after,.cover .open::after{content:" ›";color:var(--sub);font-weight:600}
+.cover{cursor:pointer}.cover .open{margin-left:auto;font-size:12px;font-weight:600;color:var(--on-ink-sub)}
+.rows button:focus-visible,.cover:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.vbox{display:flex;justify-content:space-between;align-items:flex-end;gap:var(--space-sm);background:var(--ink);color:var(--on-ink);border-radius:var(--radius-md);padding:14px var(--space-md);margin-bottom:var(--space-md)}
+.vbox b{display:block;font-size:28px;line-height:1.1;font-weight:800}.vbox small{display:block;font-size:12px;color:var(--on-ink-sub);margin-top:4px}.vbox .chip{background:#1e293b;color:var(--on-ink-sub)}
+.rhead{font-size:14px;font-weight:700;margin:0 0 8px}
+/* 자주 쓰는 곳 */
+.phead{display:flex;justify-content:space-between;align-items:center}.phead .lbl{margin:0}
+.places{display:flex;gap:var(--space-sm);flex-wrap:wrap}
+.places .chipbtn{font-size:16px;font-weight:700;color:var(--ink);min-height:48px;padding:10px 18px}
+.places.edit .chipbtn{border-color:var(--bad);color:var(--bad)}.places.edit .chipbtn::after{content:" ✕"}
 .rsheet{position:fixed;inset:0;z-index:11;display:flex;flex-direction:column;justify-content:flex-end}
 .rsheet .dim{position:absolute;inset:0;background:rgba(15,23,42,.45);opacity:0;transition:opacity .2s}
 .rsheet .panel{position:relative;max-width:520px;width:100%;margin:0 auto;max-height:88dvh;background:var(--bg);border-radius:20px 20px 0 0;display:flex;flex-direction:column;
@@ -232,7 +246,7 @@ body.locked main>section:not(#passPanel),body.locked .tabs{display:none!importan
 </style>
 
 <div class="app">
-  <header class="top"><b><svg class="logo" viewBox="0 0 512 512" aria-hidden="true"><rect width="512" height="512" rx="112" fill="#2563eb"/><path d="M150 160H362L150 352H362" fill="none" stroke="#fff" stroke-width="52" stroke-linecap="round" stroke-linejoin="round"/><circle cx="150" cy="160" r="30" fill="#2563eb" stroke="#fff" stroke-width="20"/><circle cx="362" cy="352" r="34" fill="#38bdf8" stroke="#fff" stroke-width="20"/></svg>Zegan</b><span class="live" id="stamp"></span><span class="badge" id="mode">확인 중</span></header>
+  <header class="top"><b><svg class="logo" viewBox="0 0 512 512" aria-hidden="true"><rect width="512" height="512" rx="112" fill="#2563eb"/><path d="M150 160H362L150 352H362" fill="none" stroke="#fff" stroke-width="52" stroke-linecap="round" stroke-linejoin="round"/><circle cx="150" cy="160" r="30" fill="#2563eb" stroke="#fff" stroke-width="20"/><circle cx="362" cy="352" r="34" fill="#38bdf8" stroke="#fff" stroke-width="20"/></svg>Zegan<span class="clock" id="clock"></span></b><span class="badge" id="mode">확인 중</span></header>
   <main>
     <section class="view" id="passPanel" hidden aria-labelledby="h-pass">
       <div><p class="eyebrow" id="passEyebrow">LOCK · 암호</p><h2 id="h-pass">암호를 넣어 주세요</h2><p class="desc">이 주소를 올린 사람이 정한 암호예요. 맞으면 이 폰에만 저장돼요.</p></div>
@@ -252,13 +266,14 @@ body.locked main>section:not(#passPanel),body.locked .tabs{display:none!importan
       </div>
       <div id="nowBody" class="view" hidden>
         <div><p class="eyebrow" id="nowEyebrow"></p><h1 id="nowTitle" aria-live="polite"></h1><span class="say" id="nowSay" hidden></span><p class="plan" id="nowPlan" hidden></p></div>
-        <div class="cover" id="nowCover">
+        <div class="cover" id="nowCover" role="button" tabindex="0" aria-haspopup="dialog">
           <div class="head"><div><small id="cvKind"></small><strong id="cvName"></strong></div><div class="eta" id="cvEta"></div></div>
           <div class="track" aria-hidden="true"><i class="stop" style="left:0%"></i><i class="stop" style="left:24%"></i><i class="stop" style="left:48%"></i><i class="stop" style="left:72%"></i><i class="st"></i><i class="veh" id="cvVeh" style="left:0"></i></div>
           <div class="chips" id="cvChips"></div>
         </div>
         <button type="button" class="routebtn" id="nowRoute" aria-haspopup="dialog" aria-controls="routeSheet" hidden></button>
         <div id="nextBox"><p class="eyebrow" id="nextEyebrow"></p><ul class="rows" id="nextRows"></ul></div>
+        <div id="restBox" hidden><p class="eyebrow">같은 곳에 오는 다른 차</p><ul class="rows" id="restRows"></ul></div>
         <p class="msg" id="liveMsg" role="status"></p>
         <button type="button" class="go" data-go="trip">다른 구간 보기 →</button>
       </div>
@@ -271,25 +286,29 @@ body.locked main>section:not(#passPanel),body.locked .tabs{display:none!importan
         <div class="trips" id="favs"></div>
         <button type="button" class="btn" id="addTrip">구간 추가하기 →</button>
         <button type="button" class="go" id="editTrip" hidden>지금 보는 구간 고치기 →</button>
-        <p class="desc">구간은 8개까지 이 폰에만 저장돼요. 알림은 '알림'에서 구간마다 켜요.</p>
+        <p class="desc">구간과 자주 쓰는 곳은 8개까지 이 폰에만 저장돼요. 알림은 '알림'에서 구간마다 켜요.</p>
       </div>
       <div id="setup" class="view" hidden>
         <div class="bar"><b>구간 만들기</b><button type="button" class="go mute" id="setupClose">닫기</button></div>
         <div class="dots" id="dots" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
         <div id="st-from" class="view">
           <div><p class="eyebrow">FROM · 1 / 4</p><h2>어디서 출발하세요?</h2><p class="desc">집이나 회사 주소를 찾거나, 지금 있는 곳에서 시작해요.</p></div>
+          <div id="fromPlaces" hidden></div>
           <button type="button" class="btn" id="fromAddr">출발지 주소 찾기 →</button>
           <button type="button" class="btn ghost" id="fromHere">지금 위치로 시작</button>
         </div>
         <div id="st-to" class="view" hidden>
           <div><p class="eyebrow">TO · 2 / 4</p><h2>어디로 가세요?</h2></div>
           <p class="picked" id="fromPicked"></p>
+          <div id="fromKeep" hidden></div>
+          <div id="toPlaces" hidden></div>
           <button type="button" class="btn" id="toAddr">도착지 주소 찾기 →</button>
           <button type="button" class="go mute" data-step="from">← 출발지 다시 정하기</button>
         </div>
         <div id="st-route" class="view" hidden>
           <div><p class="eyebrow" id="routeEyebrow">ROUTE · 3 / 4</p><h2>어떤 길로 갈까요?</h2></div>
           <p class="picked" id="routePicked"></p>
+          <div id="toKeep" hidden></div>
           <div class="trips" id="routeList"></div>
           <button type="button" class="go" id="toNear">경로 대신 출발지 근처 정류장에서 고르기 →</button>
           <button type="button" class="go mute" data-step="to">← 도착지 다시 정하기</button>
@@ -387,14 +406,15 @@ body.locked main>section:not(#passPanel),body.locked .tabs{display:none!importan
                  T: ['..########..', '.#........#.', '#.###..###.#', '#.###..###.#', '#..........#', '############', '.#.##..##.#.', '##........##'] };
 
   // ── 저장: 이 폰의 브라우저에만 둔다
-  const blank = () => ({ pass: '', trip: null, favs: [] });
+  const blank = () => ({ pass: '', trip: null, favs: [], places: [] });
   let store = blank();
   try { store = { ...blank(), ...(JSON.parse(localStorage.getItem(STORE)) || {}) }; } catch {}
   const save = () => { try { localStorage.setItem(STORE, JSON.stringify(store)); } catch {} };
+  if (!Array.isArray(store.places)) store.places = [];
   // trip = { type:'subway'|'gbus', station, stop, name, walk, keys:[], dest }
 
   let raw = [], fetchedAt = 0, view = 0, shownPos = [0, 0, 0], frameState = null, fails = 0, mode = '';
-  let lastPlan = null, routeOpener = null; const routeOpen = new Set();
+  let lastPlan = null, routeOpener = null, sheetCar = null; const routeOpen = new Set();   // sheetCar: 목록에서 누른 차(없으면 고른 경로)
   let alarmMsg = null, alarmTimer = 0;   // 「내릴 때 알려 주기」의 짧은 안내와 크롬용 타이머   // 경로 판이 쓰는 마지막 실시간 값
   const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
   // 걷는 시간은 '도보' 글씨 대신 발걸음 아이콘으로 보여 준다.
@@ -438,7 +458,7 @@ body.locked main>section:not(#passPanel),body.locked .tabs{display:none!importan
   function lock(msg) {
     store.pass = ''; save();
     document.body.classList.add('locked'); $('passPanel').hidden = false; $('passOk').hidden = true;
-    $('mode').textContent = '잠김'; $('mode').classList.remove('real'); $('stamp').textContent = '';
+    $('mode').textContent = '잠김'; $('mode').classList.remove('real');
     passSay(msg || '', !!msg);
     setTimeout(() => $('pass').focus(), 0);
   }
@@ -533,7 +553,7 @@ body.locked main>section:not(#passPanel),body.locked .tabs{display:none!importan
   function tick() {
     const t = trip();
     $('nowEmpty').hidden = !!t; $('nowBody').hidden = !t;
-    if (!t) { frameState = null; $('stamp').textContent = ''; return; }
+    if (!t) { frameState = null; return; }
     const gone = (Date.now() - fetchedAt) / 1000;
     const now = raw.map((r) => ({ ...r, etaSec: typeof r.etaSec === 'number' ? Math.max(0, r.etaSec - gone) : r.etaSec }));
     const walk = Number(t.walk) || 0;
@@ -546,11 +566,13 @@ body.locked main>section:not(#passPanel),body.locked .tabs{display:none!importan
     const title = dest ? L.fit(t.name, budget - L.cols(dest) - 1) + '>' + dest : t.name;
     const frame = L.encodeFrame({ title, right, rows, nowSec: Date.now() / 1000, walk });
     frameState = L.decodeFrame(frame);
-    renderNow(t, rows, walk);
+    const other = t.keys.length ? now.filter((r) => !t.keys.includes(r.key)) : [];
+    renderNow(t, rows, walk, L.present(other, { walk, max: 6 }), L.present(now, { walk, max: 99 }));
     sendFrame(frame);
   }
   // 실시간 화면: 가장 빠른 차를 크게, 다음 차를 목록으로
-  const nameOf = (r) => r.name + (r.kind === 'B' ? '번' : '');
+  const nameOf = (r) => (r.raw ? r.raw.name : r.name) + (r.kind === 'B' ? '번' : '');
+  const seatOf = (r) => (r.kind === 'B' ? L.seatText(r.raw, true) : r.raw.line);
   const minOf = (r) => Math.ceil(r.sec / 60);
   const etaText = (r) => r.sec < 0 ? r.eta : r.sec <= 30 ? '곧 도착' : minOf(r) + '분 후';
   const hm = (ms) => { const d = new Date(ms); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
@@ -566,10 +588,10 @@ body.locked main>section:not(#passPanel),body.locked .tabs{display:none!importan
     const tm = targetMs(t); if (!tm || !t.route) return 0;
     return tm - (t.route.totalMin + SPARE_MIN) * 60000;
   }
-  function renderPlan(t, rows, walk) {
+  function renderPlan(t, rows, walk, all) {
     const plan = $('nowPlan');
     $('nowRoute').hidden = !t.route; if (t.route) $('nowRoute').replaceChildren(...withWalk('경로 · ' + t.route.text + ' · 환승 ' + t.route.transfers + '번 · 약 ' + t.route.totalMin + '분'), el('span', 'more', '자세히 ›'));
-    lastPlan = { t, rows, walk }; if (!$('routeSheet').hidden) renderRouteSheet();
+    lastPlan = { t, rows, walk, all }; if (!$('routeSheet').hidden) renderRouteSheet();
     let text = '', warn = false;
     const catchable = rows.find((r) => r.sec >= 0 && r.sec >= walk * 60);
     if (t.timeMode === 'arrive') {
@@ -577,7 +599,7 @@ body.locked main>section:not(#passPanel),body.locked .tabs{display:none!importan
       if (!lv) text = '도착 시각 기준은 경로를 찾아 만든 구간에서만 계산돼요.';
       else {
         const left = Math.round((lv - Date.now()) / 60000);
-        text = t.target + ' 도착 · 늦어도 ' + hm(lv) + ' 출발' + (left < 0 ? ' (이미 지났어요)' : left <= 60 ? ' · ' + left + '분 남음' : '');
+        text = t.target + ' 도착 · 늦어도 ' + hm(lv) + ' 출발' + (left < 0 ? ' (이미 지났어요) · 지금 나가면 ' + hm(Date.now() + (catchable ? catchable.sec * 1000 + t.route.rideMin * 60000 : t.route.totalMin * 60000)) + '쯤 도착' : left <= 60 ? ' · ' + left + '분 남음' : '');
         warn = left < 0;
       }
     } else if (catchable && t.route) {
@@ -591,15 +613,34 @@ body.locked main>section:not(#passPanel),body.locked .tabs{display:none!importan
   const laneColor = (l) => l.kind === 'B' ? '#dc2626' : (Object.entries(LANE_COLOR).find(([k]) => L.sameLine(k, (l.names && l.names[0]) || '')) || [])[1] || 'var(--accent)';
   const laneName = (l) => l.kind === 'B' ? l.names.slice(0, 2).join('/') + (l.names.length > 2 ? ' 외' : '') : (l.names && l.names[0]) || '전철';
   function renderRouteSheet() {
-    const ctx = lastPlan; if (!ctx || !ctx.t.route) return;
-    const { t, rows, walk } = ctx, r = t.route;
+    const ctx = lastPlan; if (!ctx || (!sheetCar && !ctx.t.route)) return;
+    const { t, rows, walk, all } = ctx, body = $('routeBody'), top = body.scrollTop;
+    let car = null; const head = [];
+    if (sheetCar) {
+      // 같은 번호가 두 대면 누를 때 본 도착 시각에 가까운 차
+      const gap = (x) => Math.abs(Date.now() + x.sec * 1000 - sheetCar.at);
+      car = all.filter((x) => carId(x) === sheetCar.id).sort((a, b) => gap(a) - gap(b))[0] || null;
+      if (car) sheetCar.at = Date.now() + car.sec * 1000;
+      $('h-route').textContent = sheetCar.name; $('routeFrom').textContent = t.name + '에서 타는 차';
+      if (!car) { body.replaceChildren(el('p', 'desc', '이 차는 지나갔거나 도착 정보에서 사라졌어요.')); return; }
+      const box = el('div', 'vbox'), l = el('div'), info = el('div', 'chips'), toward = String(car.raw.toward || '').replace(/방면$/, '').trim();
+      l.append(el('b', '', etaText(car)), el('small', '', [toward && toward + ' 방면', car.raw.at && '지금 ' + car.raw.at].filter(Boolean).join(' · ')));
+      info.append(...[car.status, seatOf(car)].filter((x) => x && x !== etaText(car)).map((x) => el('span', 'chip', x))); box.append(l, info); head.push(box);
+      if (car.sec >= 0 && car.sec < walk * 60) head.push(el('p', 'plan warn', '타는 곳까지 걸어서 ' + walk + '분이라 이 차는 놓치기 쉬워요.'));
+    } else { $('h-route').textContent = '경로 자세히'; $('routeFrom').textContent = (t.origin || t.name) + ' → ' + (t.dest || '도착지'); }
+    const r = car ? L.routeForCar(t, car.raw) : t.route;
+    if (!r) {
+      const to = t.dest || '도착지';
+      head.push(el('p', 'desc', !t.route ? '경로를 찾아 만든 구간에서는 가는 길도 보여 드려요.' : t.alts ? '찾은 경로 중에 이 차로 ' + to + '까지 가는 길은 없어요. 그쪽으로 가지 않는 차일 수 있어요.' : '구간을 새로 만들면 이 차로 ' + to + '까지 가는 길이 있는지도 보여 드려요.'));
+      body.replaceChildren(...head); return;
+    }
     // 첫 걷기는 구간에서 고친 「걷는 시간」을 따른다(실시간 화면의 여유·도착 예상과 같은 값).
     const legs = (r.legs && r.legs.length ? r.legs : L.legsFromText(r.text)).map((l, i) => (i === 0 && l.kind === 'W' ? { ...l, min: walk } : l)).filter((l) => !(l.kind === 'W' && l.min === 0));
-    const catchable = rows.find((x) => x.sec >= 0 && x.sec >= walk * 60);
+    const catchable = car ? (car.sec >= 0 && car.sec >= walk * 60 ? car : null) : rows.find((x) => x.sec >= 0 && x.sec >= walk * 60);
     const now = Date.now(), steps = L.routeSteps(legs, now, catchable ? catchable.sec * 1000 : 0);
     // 구간 분을 모르면(예전 구간) 실시간 화면과 같은 방식으로 도착을 어림한다.
     const end = steps[steps.length - 1].at || (catchable ? now + catchable.sec * 1000 + r.rideMin * 60000 : 0);
-    $('routeFrom').textContent = (t.origin || t.name) + ' → ' + (t.dest || '도착지');
+    if (car) head.push(el('p', 'rhead', (t.origin || t.name) + ' → ' + (t.dest || '도착지')));
     const sum = el('div', 'rsum'), right = el('span', '', '도착 예상');
     right.append(el('strong', '', end ? hm(end) : '—')); sum.append(el('b', '', '약 ' + r.totalMin + '분'), right);
     const walkSum = legs.filter((l) => l.kind === 'W').reduce((n, l) => n + (l.min || 0), 0);
@@ -641,15 +682,15 @@ body.locked main>section:not(#passPanel),body.locked .tabs{display:none!importan
           b.onclick = () => { const o = list.hidden; list.hidden = !o; b.setAttribute('aria-expanded', String(o)); if (o) routeOpen.add(k); else routeOpen.delete(k); };
           box.append(b, list);
         } else if (info) box.append(el('p', 'rnote', info));
-        box.append(alarmRow(t, legs.indexOf(l), l, steps[i + 1] && steps[i + 1].at));
+        box.append(alarmRow(t, legs.indexOf(l) + (r === t.route ? '' : '@' + r.text), l, steps[i + 1] && steps[i + 1].at));
         li.append(el('em'), el('span', 'rail'), box); ol.append(li);
       }
     });
     const notes = [];
     if (!(r.legs && r.legs.length)) notes.push('예전에 저장한 구간이라 타는 시간과 정류장 이름이 없어요. 구간을 다시 만들면 자세히 보여요.');
-    if (catchable && t.route.legs) notes.push('시각은 지금 기준 예상이에요. 갈아탈 때 기다리는 시간은 넣지 않았어요.');
-    const body = $('routeBody'), top = body.scrollTop;
-    body.replaceChildren(sum, chips, bar, ol, ...notes.map((x) => el('p', 'rnote', x))); body.scrollTop = top;
+    if (car && !catchable) notes.push('이 차는 걸어가서 타기 어려워, 첫 차를 기다리는 시간은 넣지 않았어요.');
+    if (catchable && r.legs) notes.push('시각은 지금 기준 예상이에요. 갈아탈 때 기다리는 시간은 넣지 않았어요.');
+    body.replaceChildren(...head, sum, chips, bar, ol, ...notes.map((x) => el('p', 'rnote', x))); body.scrollTop = top;
   }
   // ── 「내릴 때 알려 주기」: 내리는 예상 시각 ALIGHT_LEAD_MIN 분 전에 폰 알림 한 번. 한 번에 한 구간만 켠다.
   // 시각은 지금 기준 예상(걷기·첫 차 실시간·구간 분)이라 차가 늦으면 조금 이르거나 늦을 수 있다.
@@ -699,9 +740,11 @@ body.locked main>section:not(#passPanel),body.locked .tabs{display:none!importan
   }
   if (store.alight && !(store.alight.at > Date.now())) { store.alight = null; save(); } else armWebAlarm(store.alight);
 
-  function openRouteSheet() {
+  const carId = (r) => r.key + '/' + r.raw.name;
+  const openCar = (r) => openRouteSheet({ id: carId(r), name: nameOf(r), at: Date.now() + r.sec * 1000 });
+  function openRouteSheet(car) {
     if (!lastPlan) return;
-    routeOpener = document.activeElement; routeOpen.clear(); alarmMsg = null; renderRouteSheet();
+    sheetCar = car; routeOpener = document.activeElement; routeOpen.clear(); alarmMsg = null; renderRouteSheet();
     const sh = $('routeSheet'); sh.hidden = false; $('routeBody').scrollTop = 0;
     requestAnimationFrame(() => requestAnimationFrame(() => sh.classList.add('open')));
     $('routeClose').focus();
@@ -714,22 +757,34 @@ body.locked main>section:not(#passPanel),body.locked .tabs{display:none!importan
     const done = () => { sh.hidden = true; if (routeOpener && routeOpener.focus) routeOpener.focus(); };
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) done(); else setTimeout(done, 260);
   }
-  $('nowRoute').onclick = openRouteSheet;
+  $('nowRoute').onclick = () => openRouteSheet(null);
+  $('nowCover').onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('nowCover').click(); } };
   $('routeClose').onclick = () => closeRouteSheet();
   $('routeDim').onclick = () => closeRouteSheet();
   addEventListener('popstate', () => closeRouteSheet(true));
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeRouteSheet(); });
 
-  function renderNow(t, rows, walk) {
+  // 5초마다 다시 그리되, 바뀐 것이 없으면 그대로 둔다(누르는 순간 단추가 바뀌지 않게).
+  function carRows(box, rows) {
+    const sig = JSON.stringify(rows.map((r) => [carId(r), r.status, seatOf(r), etaText(r)]));
+    if (box.dataset.sig === sig) return; box.dataset.sig = sig;
+    box.replaceChildren(...rows.map((r) => {
+      const li = el('li'), b = el('button'), d = el('div'); b.type = 'button'; b.setAttribute('aria-haspopup', 'dialog');
+      d.append(icEl(kindIc(r.kind === 'B'), nameOf(r), '', 'b'), el('small', '', [r.status, seatOf(r)].filter(Boolean).join(' · ') || (r.kind === 'B' ? '버스' : '전철')));
+      b.append(d, el('span', 'n', etaText(r))); b.onclick = () => openCar(r); li.append(b); return li;
+    }));
+  }
+  function renderNow(t, rows, walk, rest, all) {
     $('nowEyebrow').replaceChildren('NOW · ' + t.name + (t.dest ? ' → ' + t.dest : '') + (walk ? ' · ' : ''), ...(walk ? [walkEl(walk)] : []));
-    $('stamp').textContent = fetchedAt ? new Date(fetchedAt).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }) + ' 기준' : '';
     const first = rows[0];
-    renderPlan(t, rows, walk);
+    renderPlan(t, rows, walk, all);
+    $('restBox').hidden = !rest.length; carRows($('restRows'), rest);
     $('nowCover').hidden = !first; $('nextBox').hidden = rows.length < 2;
     if (!first) {
-      $('nowTitle').textContent = fetchedAt ? '지금 오는 차가 없어요' : '도착 정보를 받는 중…';
+      const miss = L.missingName(raw, t.keys);
+      $('nowTitle').textContent = !fetchedAt ? '도착 정보를 받는 중…' : miss ? miss + (t.type === 'subway' ? ' 열차는' : '은') + ' 아직 안 보여요' : '지금 오는 차가 없어요';
       $('nowSay').hidden = true;
-      if (fetchedAt) { $('liveMsg').classList.remove('err'); $('liveMsg').textContent = t.keys.length ? '고른 노선·방향에 오는 차가 없어요. 구간에서 고친 뒤 다시 보세요.' : ''; }
+      if (fetchedAt) { $('liveMsg').classList.remove('err'); $('liveMsg').textContent = hm(fetchedAt) + ' 기준' + (miss ? ' · 도착 정보가 나오면 바로 보여 드려요.' : ''); }
       return;
     }
     $('nowTitle').textContent = nameOf(first) + ', ' + etaText(first);
@@ -742,14 +797,13 @@ body.locked main>section:not(#passPanel),body.locked .tabs{display:none!importan
     $('cvName').textContent = nameOf(first);
     $('cvEta').replaceChildren(...(first.sec > 30 ? [document.createTextNode(minOf(first)), el('small', '', '분')] : [document.createTextNode(first.eta)]));
     $('cvVeh').style.left = 'calc(' + first.pos + '% * .86)';
-    $('cvChips').replaceChildren(...[first.status, first.extra].filter(Boolean).map((x) => el('span', 'chip', x)), el('span', 'chip new', mode === 'real' ? '실시간' : '가상 정보'));
+    $('cvChips').replaceChildren(...[first.status, seatOf(first)].filter(Boolean).map((x) => el('span', 'chip', x)), el('span', 'chip new', (mode === 'real' ? '실시간' : '가상 정보') + ' · ' + hm(fetchedAt) + ' 기준'), el('span', 'open', '자세히'));
+    $('nowCover').onclick = () => openCar(first);
     $('nextEyebrow').textContent = 'NEXT · 다음 차 ' + (rows.length - 1) + '대';
-    $('nextRows').replaceChildren(...rows.slice(1).map((r) => {
-      const li = el('li'), d = el('div'); d.append(icEl(kindIc(r.kind === 'B'), nameOf(r), '', 'b'), el('small', '', [r.status, r.extra].filter(Boolean).join(' · ') || (r.kind === 'B' ? '버스' : '전철')));
-      li.append(d, el('span', 'n', etaText(r))); return li;
-    }));
+    carRows($('nextRows'), rows.slice(1));
     if (fetchedAt) { $('liveMsg').classList.remove('err'); $('liveMsg').textContent = ''; }
   }
+  (function clock() { const d = new Date(); $('clock').textContent = d.toTimeString().slice(0, 8); setTimeout(clock, 1000 - d.getMilliseconds()); })();
   setInterval(pull, 20000); setInterval(() => { if (fetchedAt && (!document.hidden || writer)) tick(); }, 5000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) pull(); });
 
@@ -832,21 +886,79 @@ body.locked main>section:not(#passPanel),body.locked .tabs{display:none!importan
     const r = await api('geocode?q=' + encodeURIComponent(addr));
     if (!r.place) { msgEl.textContent = '이 주소의 위치를 찾지 못했어요.'; return null; }
     msgEl.textContent = '';
-    return r.place;
+    return { ...r.place, mock: r.mode === 'mock' };
   }
-  const here = () => new Promise((ok, no) => navigator.geolocation ? navigator.geolocation.getCurrentPosition((p) => ok({ lon: p.coords.longitude, lat: p.coords.latitude }), no, { enableHighAccuracy: true, timeout: 10000 }) : no());
+  // 지금 위치: 먼저 빠른 방법(와이파이·기지국). 안 되거나 300m 넘게 어긋날 수 있으면 정밀 GPS 로 한 번 더 받는다.
+  const locate = (opt, wait) => new Promise((ok, no) => {
+    const t = setTimeout(() => no('silent'), wait);      // 허용 창이 안 뜨면 아무 답도 오지 않는다
+    navigator.geolocation.getCurrentPosition((p) => { clearTimeout(t); ok({ lon: p.coords.longitude, lat: p.coords.latitude, off: Math.round(p.coords.accuracy) || 0 }); }, (e) => { clearTimeout(t); no(e.code === 1 ? 'denied' : 'weak'); }, opt);
+  });
+  async function here() {
+    if (!globalThis.isSecureContext) throw 'insecure';
+    if (!navigator.geolocation) throw 'blocked';
+    let rough = null;
+    try { rough = await locate({ enableHighAccuracy: false, timeout: 8000, maximumAge: 60000 }, 20000); if (rough.off <= 300) return rough; }
+    catch (c) { if (c !== 'weak') throw c; }
+    try { const fine = await locate({ enableHighAccuracy: true, timeout: 12000 }, 15000); return rough && rough.off < fine.off ? rough : fine; }
+    catch (c) { if (rough) return rough; throw c; }
+  }
+  const HERE_WHY = {
+    denied: '위치 권한이 꺼져 있어요. 폰 설정 → 애플리케이션 → ' + (NATIVE ? 'Zegan' : '크롬') + ' → 권한 → 위치에서 켤 수 있어요.',
+    weak: '위치 신호를 잡지 못했어요. 실내라면 창가에서 다시 눌러 보세요.', silent: '폰이 위치 요청에 답하지 않았어요. 위치(GPS)가 켜져 있는지 봐 주세요.',
+    insecure: '주소가 https 로 시작하는 화면에서만 위치를 쓸 수 있어요.', blocked: '이 브라우저는 위치를 알려 주지 않아요.',
+  };
 
   const errDetail = async (e) => (e && (e.detail || (e.message === 'quota' ? 'quota' : ''))) || '';
   // ── 구간 만들기: ① 출발지 → ② 도착지 → ③ 경로 고르기(ODsay) → ④ 시간 기준·이름·저장
-  //    경로를 못 찾으면 ③에서 「출발지 근처 정류장에서 고르기」로 바로 고른다. 좌표는 이 단계에서만 쓰고 저장하지 않는다.
+  //    경로를 못 찾으면 ③에서 「출발지 근처 정류장에서 고르기」로 바로 고른다. 좌표는 이 단계에서만 쓰고, 「자주 쓰는 곳」으로 남긴 곳만 이 폰에 저장한다.
   let near = [], nearFilter = 'all', draft = { from: null, to: null, routes: [] };
   const DOTS = { from: 1, to: 2, route: 3, near: 3, save: 4 };
+  // 자주 쓰는 곳: 한 번 찾은 곳을 집·회사처럼 이 폰에 남겨 두고 다음부터 한 번에 고른다
+  const MAX_PLACES = 8; let placeEdit = false;
+  const samePlace = (a, b) => !!a && !!b && a.lon === b.lon && a.lat === b.lat;
+  function renderPlaces() {
+    for (const [id, pick] of [['from', (p) => { draft.from = p; step('to'); }], ['to', (p) => { draft.to = p; step('route'); findRoutes(); }]]) {
+      const box = $(id + 'Places'), list = store.places.filter((p) => id !== 'to' || placeEdit || !samePlace(p, draft.from));
+      box.hidden = !list.length; if (!list.length) { box.replaceChildren(); continue; }
+      const head = el('div', 'phead'), row = el('div', 'places' + (placeEdit ? ' edit' : '')), edit = el('button', 'go mute', placeEdit ? '다 했어요' : '고치기');
+      edit.type = 'button'; edit.onclick = () => { placeEdit = !placeEdit; renderPlaces(); }; head.append(el('span', 'lbl', placeEdit ? '누르면 지워져요' : '자주 쓰는 곳'), edit);
+      row.append(...list.map((p) => {
+        const b = el('button', 'chipbtn', p.label); b.type = 'button'; b.setAttribute('aria-label', p.label + (placeEdit ? ' 지우기' : ', ' + p.name));
+        b.onclick = () => {
+          if (!placeEdit) return pick({ lon: p.lon, lat: p.lat, name: p.label, saved: true });
+          store.places = store.places.filter((x) => x.label !== p.label); if (!store.places.length) placeEdit = false; save(); renderPlaces();
+        };
+        return b;
+      }));
+      box.replaceChildren(head, row);
+    }
+  }
+  // 주소로 찾은 곳에만 붙인다. 가상 정보(열쇠 없음)일 때 찾은 곳은 진짜 위치가 아니라 남기지 않는다.
+  function renderKeep(id) {
+    const box = $(id + 'Keep'), place = draft[id];
+    box.hidden = !place || !place.full || place.mock; if (box.hidden) { box.replaceChildren(); return; }
+    const row = el('div', 'picks');
+    row.append(...[...new Set(['집', '회사', place.name.slice(0, 10)])].map((label) => {
+      const at = store.places.find((p) => p.label === label), on = samePlace(at, place), b = el('button', 'chipbtn', label); b.type = 'button'; b.setAttribute('aria-pressed', String(on));
+      b.onclick = () => {
+        const rest = store.places.filter((p) => p.label !== label);
+        if (!on && rest.length >= MAX_PLACES) { $('fromMsg').textContent = '자주 쓰는 곳은 ' + MAX_PLACES + '개까지예요. 구간 만들기 첫 화면의 고치기에서 하나를 지워 주세요.'; return; }
+        store.places = on ? rest : [...rest, { label, name: place.full, lon: place.lon, lat: place.lat }]; save(); renderKeep(id); renderPlaces();
+        $('fromMsg').textContent = on ? "'" + label + "' 버튼을 지웠어요." : "'" + label + "' 버튼으로 " + (at ? '바꿨어요.' : '저장했어요. 다음부터 한 번에 고를 수 있어요.');
+      };
+      return b;
+    }));
+    box.replaceChildren(el('span', 'lbl', '자주 쓰는 곳으로 저장'), row);
+  }
   function step(n) {
     $('tripList').hidden = !!n; $('setup').hidden = !n;
     for (const k of Object.keys(DOTS)) $('st-' + k).hidden = k !== n;
     [...$('dots').children].forEach((d, i) => { d.className = n && i < DOTS[n] ? 'on' : ''; });
     $('fromMsg').textContent = '';
     if (n === 'to') $('fromPicked').replaceChildren('출발 · ', el('b', '', draft.from ? draft.from.name : ''));
+    if (n === 'from' || n === 'to') { placeEdit = false; renderPlaces(); }
+    if (n === 'to') renderKeep('from');
+    if (n === 'route') renderKeep('to');
     if (n === 'save') renderSave();
     if (!n) renderFavs();
     window.scrollTo(0, 0);
@@ -862,15 +974,19 @@ body.locked main>section:not(#passPanel),body.locked .tabs{display:none!importan
   const shortPlace = (name) => { const w = String(name || '').trim().split(/\s+/); return w.length > 2 && /(시|군|구|도)$/.test(w[1] || '') ? w.slice(-2).join(' ') : w.join(' '); };
 
   // ① 출발지
-  $('fromAddr').onclick = async () => { try { const p = await placeFromAddress($('fromMsg')); if (p) { draft.from = { ...p, name: shortPlace(p.name) }; step('to'); } } catch (e) { failFrom(e); } };
+  $('fromAddr').onclick = async () => { try { const p = await placeFromAddress($('fromMsg')); if (p) { draft.from = { ...p, full: p.name, name: shortPlace(p.name) }; step('to'); } } catch (e) { failFrom(e); } };
   $('fromHere').onclick = async () => {
-    $('fromMsg').textContent = '위치를 확인하는 중…';
-    try { const p = await here(); draft.from = { ...p, name: '지금 위치' }; step('to'); }
-    catch { $('fromMsg').textContent = '위치를 받지 못했어요. 주소 찾기를 써 주세요.'; }
+    const b = $('fromHere'); b.disabled = true; $('fromMsg').textContent = '위치를 확인하는 중…';
+    try {
+      const p = await here(); if ($('st-from').hidden || $('setup').hidden) return;   // 기다리는 동안 다른 방법으로 넘어갔다
+      draft.from = { lon: p.lon, lat: p.lat, name: '지금 위치' }; step('to');
+      if (p.off > 300) $('fromMsg').textContent = '대략의 위치예요(약 ' + (p.off >= 1000 ? (p.off / 1000).toFixed(1) + 'km' : p.off + 'm') + ' 안). 타는 곳이 다르면 출발지를 주소로 정해 주세요.';
+    } catch (c) { if (!$('st-from').hidden) $('fromMsg').textContent = (HERE_WHY[c] || HERE_WHY.weak) + ' 주소 찾기로도 정할 수 있어요.'; }
+    finally { b.disabled = false; }
   };
   // ② 도착지 → ③ 경로 찾기
   $('toAddr').onclick = async () => {
-    try { const p = await placeFromAddress($('fromMsg')); if (!p) return; draft.to = { ...p, name: shortPlace(p.name) }; step('route'); await findRoutes(); }
+    try { const p = await placeFromAddress($('fromMsg')); if (!p) return; draft.to = { ...p, full: p.name, name: shortPlace(p.name) }; step('route'); await findRoutes(); }
     catch (e) { failFrom(e); }
   };
   const ROUTE_WHY = { too_close: '출발지와 도착지가 700m 안이라 걸어가는 편이 빨라요.', no_route: '대중교통 경로를 찾지 못했어요.', out_of_area: '길찾기 서비스 지역 밖이에요.' };
@@ -904,7 +1020,7 @@ body.locked main>section:not(#passPanel),body.locked .tabs{display:none!importan
       type: f.type, station: f.station, stop: f.stop, name: f.type === 'subway' ? f.station : x.from, walk: x.firstWalkMin,
       keys: f.type === 'subway' ? [] : [...(f.names || [])], match: f.type === 'subway' ? f : null,
       dest: draft.to ? draft.to.name : '', origin: draft.from ? draft.from.name : '',
-      route: { totalMin: x.totalMin, rideMin: Math.max(0, x.totalMin - x.firstWalkMin), transfers: x.transfers, text: L.routeText(x), fare: x.fare, legs: x.legs || null },
+      route: L.slimRoute(x), alts: L.altRoutes(draft.routes, f),
       timeMode: 'now', target: '',
     });
     step('save');
