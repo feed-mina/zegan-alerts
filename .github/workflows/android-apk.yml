@@ -9,7 +9,7 @@ on:
         description: "앱이 붙을 서버 주소 (재간이 secrets/config 의 ZEGAN_URL 과 같은 주소, https 로 시작)"
         required: true
         type: string
-        default: "https://zegan-alerts.srv1869569.hstgr.cloud"
+        default: "https://zegan-alerts.srv2260120.hstgr.cloud"
   pull_request:
     paths:
       - "app/**"
@@ -35,7 +35,7 @@ jobs:
       - name: 화면 묶기 (서버 주소 넣기)
         env:
           # 변경 요청에서는 만들어지는지만 본다. 직접 실행하면 입력한 주소가 들어간다.
-          KRT_API_URL: ${{ inputs.api_url || 'https://zegan-alerts.srv1869569.hstgr.cloud' }}
+          KRT_API_URL: ${{ inputs.api_url || 'https://zegan-alerts.srv2260120.hstgr.cloud' }}
         run: npm run app:build
       - name: 안드로이드 폴더 만들기
         run: |

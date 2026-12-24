@@ -157,7 +157,7 @@ mkdir -p data && chown 1000:1000 data   # 컨테이너가 알림 파일을 쓸 �
 # 2) 이미 돌고 있는 Traefik 의 이름 확인 (헤르메스 컨테이너의 설정을 보고 똑같이 적는다)
 docker inspect <헤르메스 컨테이너> --format '{{json .Config.Labels}}' | tr ',' '\n' | grep traefik
 #    entrypoints → TRAEFIK_ENTRYPOINT, certresolver → TRAEFIK_CERTRESOLVER
-#    DOMAIN 은 헤르메스 주소의 앞 이름만 바꾼다: 예) zegan-alerts.srv1869569.hstgr.cloud
+#    DOMAIN 은 헤르메스 주소의 앞 이름만 바꾼다: 예) zegan-alerts.srv2260120.hstgr.cloud
 #    호스팅어 기본 Traefik 은 host 네트워크라 TRAEFIK_NETWORK 는 비워 둔다.
 #    (Traefik 이 따로 만든 네트워크에 있으면 TRAEFIK_NETWORK 를 적고 -f docker-compose.network.yml 을 더한다)
 
