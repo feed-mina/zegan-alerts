@@ -3,7 +3,7 @@
 import '../shared/live.js';
 
 const L = globalThis.TransitLive;
-const KAKAO_LOCAL = 'https://dapi.kakao.com/v2/local/search/';
+const KAKAO_LOCAL = 'https://dapi.kakao.com/v2/local/';
 const GBUS = 'https://apis.data.go.kr/6410000/';
 const SUBWAY = 'http://swopenapi.seoul.go.kr/api/subway/';
 const SBUS = 'http://ws.bus.go.kr/api/rest/stationinfo/getStationByUid?';
@@ -29,16 +29,23 @@ const inKorea = (lon, lat) => Number.isFinite(lon) && Number.isFinite(lat) && lo
 
 // 주소 한 줄 → 좌표. 도로명 주소가 안 잡히면 장소 이름으로 한 번 더 찾는다.
 async function geocode(q, key) {
-  const addr = await kakao('address.json', { query: q, size: 1 }, key);
+  const addr = await kakao('search/address.json', { query: q, size: 1 }, key);
   let d = addr.documents?.[0];
-  if (!d) d = (await kakao('keyword.json', { query: q, size: 1 }, key)).documents?.[0];
+  if (!d) d = (await kakao('search/keyword.json', { query: q, size: 1 }, key)).documents?.[0];
   if (!d) return null;
   return { name: d.place_name || d.road_address?.address_name || d.address_name || q, lon: Number(d.x), lat: Number(d.y) };
 }
 
+// 좌표 → 그 자리의 주소 한 줄(도로명이 없으면 지번). 「지금 위치로 시작」한 구간에 붙일 이름이다.
+async function addressAt(lon, lat, key) {
+  const d = (await kakao('geo/coord2address.json', { x: lon, y: lat }, key)).documents?.[0];
+  const name = L.clean(d?.road_address?.address_name || d?.address?.address_name);
+  return name ? { name } : null;
+}
+
 // 좌표 둘레 1.5km 안의 전철역. 같은 역의 여러 노선은 한 줄로 묶는다.
 async function nearbySubway(lon, lat, key) {
-  const json = await kakao('category.json', { category_group_code: 'SW8', x: lon, y: lat, radius: 1500, sort: 'distance', size: 10 }, key);
+  const json = await kakao('search/category.json', { category_group_code: 'SW8', x: lon, y: lat, radius: 1500, sort: 'distance', size: 10 }, key);
   const seen = new Map();
   for (const d of json.documents || []) {
     const station = L.stationName(d.place_name);
@@ -127,6 +134,14 @@ export async function liveApi(url, env, nowMs, pass = '') {
     const place = await geocode(text, keys.kakao);
     if (!place || !inKorea(place.lon, place.lat)) return { status: 200, body: { place: null, mode: 'kakao' } };
     return { status: 200, body: { place, mode: 'kakao' } };
+  }
+
+  // 지금 위치의 주소 이름. 좌표도 주소도 기록하지 않는다. 열쇠가 없으면 이름 없이 답한다.
+  if (p === '/api/live/address') {
+    const lon = Number(q.get('lon')), lat = Number(q.get('lat'));
+    if (!inKorea(lon, lat)) return { status: 400, body: { error: 'out_of_range' } };
+    if (!keys.kakao) return { status: 200, body: { place: null, mode: 'mock' } };
+    return { status: 200, body: { place: await addressAt(lon, lat, keys.kakao), mode: 'kakao' } };
   }
 
   if (p === '/api/live/nearby') {
