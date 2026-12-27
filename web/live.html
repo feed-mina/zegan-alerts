@@ -410,6 +410,7 @@ body.locked main>section:not(#passPanel),body.locked .tabs{display:none!importan
   let store = blank();
   try { store = { ...blank(), ...(JSON.parse(localStorage.getItem(STORE)) || {}) }; } catch {}
   const save = () => { try { localStorage.setItem(STORE, JSON.stringify(store)); } catch {} };
+  if (L.fixOrigins(store)) save();      // 예전에 '지금 위치'로 저장된 출발지 이름을 고친다
   if (!Array.isArray(store.places)) store.places = [];
   // trip = { type:'subway'|'gbus', station, stop, name, walk, keys:[], dest }
 
@@ -902,6 +903,14 @@ body.locked main>section:not(#passPanel),body.locked .tabs{display:none!importan
     try { const fine = await locate({ enableHighAccuracy: true, timeout: 12000 }, 15000); return rough && rough.off < fine.off ? rough : fine; }
     catch (c) { if (rough) return rough; throw c; }
   }
+  // 지금 있는 곳의 주소 이름. 100m 넘게 어긋날 수 있으면 '근처'를 붙인다. 4초 안에 못 받으면 비워 두고 처음 타는 곳 이름을 쓴다.
+  async function hereName(p) {
+    try {
+      const r = await Promise.race([api('address?lon=' + p.lon + '&lat=' + p.lat), new Promise((ok) => setTimeout(ok, 4000))]);
+      const n = r && r.place ? shortPlace(r.place.name) : '';
+      return n && p.off > 100 ? n + ' 근처' : n;
+    } catch { return ''; }
+  }
   const HERE_WHY = {
     denied: '위치 권한이 꺼져 있어요. 폰 설정 → 애플리케이션 → ' + (NATIVE ? 'Zegan' : '크롬') + ' → 권한 → 위치에서 켤 수 있어요.',
     weak: '위치 신호를 잡지 못했어요. 실내라면 창가에서 다시 눌러 보세요.', silent: '폰이 위치 요청에 답하지 않았어요. 위치(GPS)가 켜져 있는지 봐 주세요.',
@@ -978,8 +987,8 @@ body.locked main>section:not(#passPanel),body.locked .tabs{display:none!importan
   $('fromHere').onclick = async () => {
     const b = $('fromHere'); b.disabled = true; $('fromMsg').textContent = '위치를 확인하는 중…';
     try {
-      const p = await here(); if ($('st-from').hidden || $('setup').hidden) return;   // 기다리는 동안 다른 방법으로 넘어갔다
-      draft.from = { lon: p.lon, lat: p.lat, name: '지금 위치' }; step('to');
+      const p = await here(), name = await hereName(p); if ($('st-from').hidden || $('setup').hidden) return;   // 기다리는 동안 다른 방법으로 넘어갔다
+      draft.from = { lon: p.lon, lat: p.lat, name: name || L.HERE }; step('to');
       if (p.off > 300) $('fromMsg').textContent = '대략의 위치예요(약 ' + (p.off >= 1000 ? (p.off / 1000).toFixed(1) + 'km' : p.off + 'm') + ' 안). 타는 곳이 다르면 출발지를 주소로 정해 주세요.';
     } catch (c) { if (!$('st-from').hidden) $('fromMsg').textContent = (HERE_WHY[c] || HERE_WHY.weak) + ' 주소 찾기로도 정할 수 있어요.'; }
     finally { b.disabled = false; }
@@ -1015,11 +1024,11 @@ body.locked main>section:not(#passPanel),body.locked .tabs{display:none!importan
     }
   }
   function chooseRoute(x) {
-    const f = x.first;
+    const f = x.first, name = f.type === 'subway' ? f.station : x.from;
     setTrip({
-      type: f.type, station: f.station, stop: f.stop, name: f.type === 'subway' ? f.station : x.from, walk: x.firstWalkMin,
+      type: f.type, station: f.station, stop: f.stop, name, walk: x.firstWalkMin,
       keys: f.type === 'subway' ? [] : [...(f.names || [])], match: f.type === 'subway' ? f : null,
-      dest: draft.to ? draft.to.name : '', origin: draft.from ? draft.from.name : '',
+      dest: draft.to ? draft.to.name : '', origin: L.originOf(draft.from && draft.from.name, { type: f.type, name }),
       route: L.slimRoute(x), alts: L.altRoutes(draft.routes, f),
       timeMode: 'now', target: '',
     });
@@ -1039,7 +1048,7 @@ body.locked main>section:not(#passPanel),body.locked .tabs{display:none!importan
     $('nearList').replaceChildren(...list.map((x) => {
       const li = el('li'), b = el('button'), d = el('div'); b.type = 'button';
       d.append(icEl(kindIc(x.type !== 'subway'), x.name, '', 'b'), el('small', '', x.sub)); b.append(d, walkEl(x.walk, 'n'));
-      b.onclick = () => { setTrip({ ...x.trip, dest: draft.to ? draft.to.name : '', origin: draft.from ? draft.from.name : '', timeMode: 'now', target: '' }); step('save'); };
+      b.onclick = () => { setTrip({ ...x.trip, dest: draft.to ? draft.to.name : '', origin: L.originOf(draft.from && draft.from.name, x.trip), timeMode: 'now', target: '' }); step('save'); };
       li.append(b); return li;
     }));
     if (!list.length) $('nearList').append(el('li', 'desc', nearFilter === 'gbus' ? '가까운 경기 버스 정류장이 없어요 (걸어서 7분 안).' : '가까운 타는 곳이 없어요.'));

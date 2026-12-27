@@ -165,6 +165,26 @@
     return out;
   }
 
+  // 「지금 위치로 시작」으로 만든 구간의 출발지 이름. 주소를 알아냈으면 그 이름, 모르면 처음 타는 곳으로 적는다('사당역 근처').
+  // '지금 위치'라는 글자를 저장하면 나중에 다른 곳에서 열었을 때 틀린 말이 되므로 구간에는 남기지 않는다.
+  const HERE = '지금 위치';
+  function originOf(name, trip) {
+    const n = clean(name); if (n && n !== HERE) return n;
+    const stop = clean(trip && trip.name); if (!stop) return '';
+    return stop + (trip.type === 'subway' && !stop.endsWith('역') ? '역' : '') + ' 근처';
+  }
+  // 예전에 '지금 위치'로 저장해 둔 구간과 저절로 붙은 이름('지금 위치→회사')을 고친다. 고친 것이 있으면 true.
+  function fixOrigins(store) {
+    let changed = false;
+    const fix = (t) => { if (!t || t.origin !== HERE) return; const o = originOf('', t); if (o) { t.origin = o; changed = true; } };
+    fix(store.trip);
+    for (const f of store.favs || []) {
+      fix(f.trip);
+      if (f.trip && f.trip.origin && String(f.name).startsWith(HERE + '→')) { f.name = f.trip.origin + String(f.name).slice(HERE.length); changed = true; }
+    }
+    return changed;
+  }
+
   // 「내릴 때 알려 주기」 시각: 내리는 예상 시각에서 leadMin 분 전. 이미 지났거나 30초 안이면 null(맞출 수 없음).
   function alarmAt(alightMs, leadMin, nowMs) {
     if (!Number.isFinite(alightMs)) return null;
@@ -307,5 +327,5 @@
     ];
   }
 
-  g.TransitLive = { LINE, cols, fit, clean, stationName, walkMin, normalizeSubway, normalizeGbus, normalizeSbus, parseArrmsg, normalizeOdsay, routeText, legsFromText, routeSteps, alarmAt, routeKeys, sameLine, seatText, missingName, slimRoute, altRoutes, routeForCar, present, encodeFrame, decodeFrame, retime, chunks, mockRows, mockRoutes };
+  g.TransitLive = { LINE, cols, fit, clean, stationName, walkMin, normalizeSubway, normalizeGbus, normalizeSbus, parseArrmsg, normalizeOdsay, routeText, legsFromText, routeSteps, alarmAt, HERE, originOf, fixOrigins, routeKeys, sameLine, seatText, missingName, slimRoute, altRoutes, routeForCar, present, encodeFrame, decodeFrame, retime, chunks, mockRows, mockRoutes };
 })(globalThis);

@@ -152,3 +152,36 @@ test('내릴 때 알려 주기 시각: 내리기 N분 전, 지났거나 너무 �
   assert.equal(L.alarmAt(now + 2 * M, 3, now), null);
   assert.equal(L.alarmAt(null, 3, now), null);
 });
+
+test('지금 위치로 시작한 구간: 주소 이름을 쓰고, 모르면 처음 타는 곳으로 적는다', () => {
+  assert.equal(L.originOf('화산로 263', { type: 'subway', name: '화서' }), '화산로 263');
+  assert.equal(L.originOf('지금 위치', { type: 'subway', name: '사당' }), '사당역 근처');
+  assert.equal(L.originOf('', { type: 'subway', name: '서울역' }), '서울역 근처');
+  assert.equal(L.originOf(undefined, { type: 'gbus', name: '한양대정문' }), '한양대정문 근처');
+  assert.equal(L.originOf('', null), '');
+});
+
+test('예전에 저장한 지금 위치 구간: 출발지와 저절로 붙은 이름만 고친다', () => {
+  const old = (name) => ({ type: 'subway', station: name, name, origin: '지금 위치', dest: '회사' });
+  const store = { trip: old('사당'), favs: [{ name: '지금 위치→회사', trip: old('사당') }, { name: '퇴근길', trip: old('강남') }, { name: '집→회사', trip: { ...old('화서'), origin: '집' } }] };
+  assert.equal(L.fixOrigins(store), true);
+  assert.equal(store.trip.origin, '사당역 근처');
+  assert.deepEqual(store.favs.map((f) => [f.name, f.trip.origin]), [['사당역 근처→회사', '사당역 근처'], ['퇴근길', '강남역 근처'], ['집→회사', '집']]);
+  assert.equal(L.fixOrigins(store), false);
+  assert.equal(L.fixOrigins({ trip: null, favs: [] }), false);
+});
+
+test('좌표로 주소 이름 찾기: 도로명 먼저, 없으면 지번, 둘 다 없거나 열쇠가 없으면 비운다', async (t) => {
+  const ask = (env = { KAKAO_REST_API_KEY: 'k' }, at = 'lon=127.0&lat=37.3') => liveApi(u('/api/live/address?' + at), env, 0);
+  let documents = [{ road_address: { address_name: '경기 수원시 장안구 화산로 263' }, address: { address_name: '경기 수원시 장안구 천천동 1' } }], seen = '';
+  t.mock.method(globalThis, 'fetch', async (url) => { seen = String(url); return Response.json({ documents }); });
+  assert.deepEqual((await ask()).body, { place: { name: '경기 수원시 장안구 화산로 263' }, mode: 'kakao' });
+  assert.ok(seen.startsWith('https://dapi.kakao.com/v2/local/geo/coord2address.json?x=127&y=37.3'));
+  documents = [{ road_address: null, address: { address_name: '경기 수원시 장안구 천천동 1' } }];
+  assert.equal((await ask()).body.place.name, '경기 수원시 장안구 천천동 1');
+  documents = [];
+  assert.equal((await ask()).body.place, null);
+  assert.deepEqual((await ask({})).body, { place: null, mode: 'mock' });
+  assert.equal((await ask(undefined, 'lon=0&lat=0')).status, 400);
+  assert.equal((await ask({ LIVE_PASSCODE: 'p' })).status, 401);
+});
