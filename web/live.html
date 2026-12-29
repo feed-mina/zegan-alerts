@@ -175,10 +175,11 @@ h2{font-size:20px;line-height:1.3;font-weight:700;margin-top:2px}
 .vbox b{display:block;font-size:28px;line-height:1.1;font-weight:800}.vbox small{display:block;font-size:12px;color:var(--on-ink-sub);margin-top:4px}.vbox .chip{background:#1e293b;color:var(--on-ink-sub)}
 .rhead{font-size:14px;font-weight:700;margin:0 0 8px}
 /* 자주 쓰는 곳 */
-.phead{display:flex;justify-content:space-between;align-items:center}.phead .lbl{margin:0}
 .places{display:flex;gap:var(--space-sm);flex-wrap:wrap}
-.places .chipbtn{font-size:16px;font-weight:700;color:var(--ink);min-height:48px;padding:10px 18px}
-.places.edit .chipbtn{border-color:var(--bad);color:var(--bad)}.places.edit .chipbtn::after{content:" ✕"}
+.place{display:inline-flex;max-width:100%;border:1px solid var(--line);border-radius:var(--radius-pill);background:var(--bg)}
+.place .chipbtn{border:0;background:none;font-size:16px;font-weight:700;color:var(--ink);min-height:48px;padding:10px 6px 10px 18px;min-width:0}
+.place .x{flex:none;width:48px;min-height:48px;border:0;background:none;border-radius:var(--radius-pill);color:var(--sub);font-size:16px}
+.place .x:hover,.place .x:active{color:var(--bad)}.place .x:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
 .rsheet{position:fixed;inset:0;z-index:11;display:flex;flex-direction:column;justify-content:flex-end}
 .rsheet .dim{position:absolute;inset:0;background:rgba(15,23,42,.45);opacity:0;transition:opacity .2s}
 .rsheet .panel{position:relative;max-width:520px;width:100%;margin:0 auto;max-height:88dvh;background:var(--bg);border-radius:20px 20px 0 0;display:flex;flex-direction:column;
@@ -923,23 +924,25 @@ body.locked main>section:not(#passPanel),body.locked .tabs{display:none!importan
   let near = [], nearFilter = 'all', draft = { from: null, to: null, routes: [] };
   const DOTS = { from: 1, to: 2, route: 3, near: 3, save: 4 };
   // 자주 쓰는 곳: 한 번 찾은 곳을 집·회사처럼 이 폰에 남겨 두고 다음부터 한 번에 고른다
-  const MAX_PLACES = 8; let placeEdit = false;
+  const MAX_PLACES = 8;
   const samePlace = (a, b) => !!a && !!b && a.lon === b.lon && a.lat === b.lat;
   function renderPlaces() {
     for (const [id, pick] of [['from', (p) => { draft.from = p; step('to'); }], ['to', (p) => { draft.to = p; step('route'); findRoutes(); }]]) {
-      const box = $(id + 'Places'), list = store.places.filter((p) => id !== 'to' || placeEdit || !samePlace(p, draft.from));
+      const box = $(id + 'Places'), list = store.places.filter((p) => id !== 'to' || !samePlace(p, draft.from));
       box.hidden = !list.length; if (!list.length) { box.replaceChildren(); continue; }
-      const head = el('div', 'phead'), row = el('div', 'places' + (placeEdit ? ' edit' : '')), edit = el('button', 'go mute', placeEdit ? '다 했어요' : '고치기');
-      edit.type = 'button'; edit.onclick = () => { placeEdit = !placeEdit; renderPlaces(); }; head.append(el('span', 'lbl', placeEdit ? '누르면 지워져요' : '자주 쓰는 곳'), edit);
+      const row = el('div', 'places');
       row.append(...list.map((p) => {
-        const b = el('button', 'chipbtn', p.label); b.type = 'button'; b.setAttribute('aria-label', p.label + (placeEdit ? ' 지우기' : ', ' + p.name));
-        b.onclick = () => {
-          if (!placeEdit) return pick({ lon: p.lon, lat: p.lat, name: p.label, saved: true });
-          store.places = store.places.filter((x) => x.label !== p.label); if (!store.places.length) placeEdit = false; save(); renderPlaces();
+        const chip = el('span', 'place'), b = el('button', 'chipbtn', p.label), x = el('button', 'x', '✕');
+        b.type = x.type = 'button'; b.setAttribute('aria-label', p.label + ', ' + p.name); x.setAttribute('aria-label', p.label + ' 지우기');
+        b.onclick = () => pick({ lon: p.lon, lat: p.lat, name: p.label, saved: true });
+        x.onclick = () => {
+          store.places = store.places.filter((o) => o.label !== p.label); save(); renderPlaces();
+          if (id === 'to') renderKeep('from');   // 아래 「저장」 버튼의 켜짐 표시도 맞춘다
+          $('fromMsg').textContent = "'" + p.label + "' 버튼을 지웠어요.";
         };
-        return b;
+        chip.append(b, x); return chip;
       }));
-      box.replaceChildren(head, row);
+      box.replaceChildren(el('span', 'lbl', '자주 쓰는 곳'), row);
     }
   }
   // 주소로 찾은 곳에만 붙인다. 가상 정보(열쇠 없음)일 때 찾은 곳은 진짜 위치가 아니라 남기지 않는다.
@@ -951,7 +954,7 @@ body.locked main>section:not(#passPanel),body.locked .tabs{display:none!importan
       const at = store.places.find((p) => p.label === label), on = samePlace(at, place), b = el('button', 'chipbtn', label); b.type = 'button'; b.setAttribute('aria-pressed', String(on));
       b.onclick = () => {
         const rest = store.places.filter((p) => p.label !== label);
-        if (!on && rest.length >= MAX_PLACES) { $('fromMsg').textContent = '자주 쓰는 곳은 ' + MAX_PLACES + '개까지예요. 구간 만들기 첫 화면의 고치기에서 하나를 지워 주세요.'; return; }
+        if (!on && rest.length >= MAX_PLACES) { $('fromMsg').textContent = '자주 쓰는 곳은 ' + MAX_PLACES + '개까지예요. 구간 만들기 첫 화면에서 ✕ 를 눌러 하나를 지워 주세요.'; return; }
         store.places = on ? rest : [...rest, { label, name: place.full, lon: place.lon, lat: place.lat }]; save(); renderKeep(id); renderPlaces();
         $('fromMsg').textContent = on ? "'" + label + "' 버튼을 지웠어요." : "'" + label + "' 버튼으로 " + (at ? '바꿨어요.' : '저장했어요. 다음부터 한 번에 고를 수 있어요.');
       };
@@ -965,7 +968,7 @@ body.locked main>section:not(#passPanel),body.locked .tabs{display:none!importan
     [...$('dots').children].forEach((d, i) => { d.className = n && i < DOTS[n] ? 'on' : ''; });
     $('fromMsg').textContent = '';
     if (n === 'to') $('fromPicked').replaceChildren('출발 · ', el('b', '', draft.from ? draft.from.name : ''));
-    if (n === 'from' || n === 'to') { placeEdit = false; renderPlaces(); }
+    if (n === 'from' || n === 'to') renderPlaces();
     if (n === 'to') renderKeep('from');
     if (n === 'route') renderKeep('to');
     if (n === 'save') renderSave();
